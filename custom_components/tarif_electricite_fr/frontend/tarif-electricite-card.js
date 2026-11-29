@@ -127,7 +127,8 @@ class TarifElectriciteCard extends HTMLElement {
   }
 
   getGridOptions() {
-    return { columns: 6, min_columns: 4, rows: "auto" };
+    // The Tempo grid needs the room: full width in a sections view, half at least
+    return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
   _state(key) {

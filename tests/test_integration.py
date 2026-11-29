@@ -9,9 +9,11 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
+from custom_components.tarif_electricite_fr import frontend_cards
 from custom_components.tarif_electricite_fr.const import (
     CRE_URLS,
     DOMAIN,
@@ -402,3 +404,22 @@ async def test_cost_sensors_unknown_without_energy_dashboard(
     freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
     await _setup(hass, {"option": "base", "power": 18})
     assert hass.states.get("sensor.cout_30_jours").state == "unknown"
+
+
+async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:
+    """The card JS is served, and without a storage dashboard it is loaded as a module."""
+    assert await async_setup_component(hass, "http", {})
+    client = await hass_client()
+    with patch.object(frontend_cards, "add_extra_js_url") as add_js:
+        entry = await _setup(hass, {"option": "tempo", "power": 15})
+    url = frontend_cards.versioned_url()
+    assert url.startswith(f"{frontend_cards.CARD_URL}?v=")
+    add_js.assert_called_once_with(hass, url)
+
+    response = await client.get(frontend_cards.CARD_URL)
+    assert response.status == 200
+    assert "tarif-electricite-card" in await response.text()
+
+    with patch.object(frontend_cards, "remove_extra_js_url") as remove_js:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+    remove_js.assert_called_once_with(hass, url)

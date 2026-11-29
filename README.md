@@ -83,6 +83,16 @@ Jusqu'à la 0.2, l'identifiant était fabriqué à partir du nom de l'appareil e
 
 Les entités sont renommées au premier démarrage, **sans perdre l'historique**. Un identifiant déjà pris par autre chose est laissé tranquille : l'ancienne entité garde alors son nom. Les automatisations, scripts et cartes qui citent les anciens identifiants sont à corriger à la main — Home Assistant ne les suit pas.
 
+### La carte
+
+L'intégration ajoute sa carte au tableau de bord, sans rien installer : *Modifier le tableau de bord* → *Ajouter une carte* → *Tarif électricité*. Elle trouve seule les entités de votre contrat.
+
+![La carte : Base, Heures Creuses, Tempo](.github/card.png)
+
+- **Base** : le prix du kWh.
+- **Heures Creuses** : les deux prix, celui en cours mis en avant, et l'heure du prochain changement.
+- **Tempo** : la couleur d'aujourd'hui et de demain, les six prix (celui en cours en gras), le prochain changement et les jours restants (`show_remaining: false` pour les masquer).
+
 ### Installation
 
 1. Dans HACS, cherchez *Tarif électricité FR* ([ou ouvrez-la directement dans votre HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Le-Syl21&repository=tarif_electricite_fr&category=integration)).
@@ -178,6 +188,16 @@ Up to 0.2 the id was built from the device name and the translated label, so it 
 | `binary_sensor.tarif_bleu_heures_creuses_6_kva_heures_creuses` | `binary_sensor.heures_creuses` |
 
 Entities are renamed on the first start, **keeping their history**. An id already taken by something else is left alone, and that entity keeps its old name. Automations, scripts and cards naming the old ids have to be updated by hand: Home Assistant does not follow them.
+
+### The card
+
+The integration adds its own card to the dashboard, nothing to install: *Edit dashboard* → *Add card* → *Electricity tariff*. It finds the entities of your contract by itself.
+
+![The card: Base, Heures Creuses, Tempo](.github/card.png)
+
+- **Base**: the price of the kWh.
+- **Heures Creuses**: both prices, the current one highlighted, and when the next change comes.
+- **Tempo**: today's and tomorrow's colours, the six prices (the current one in bold), the next change and the days left (`show_remaining: false` hides them).
 
 ### Installation
 

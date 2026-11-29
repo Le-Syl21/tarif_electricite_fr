@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import CONF_ENERGY_FIXED_COST, OBJECT_IDS
 from .coordinator import TarifConfigEntry, TarifCoordinator
 from .energy import async_remove_fixed_cost
+from .frontend_cards import async_setup_frontend, async_unload_frontend
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> boo
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_setup_frontend(hass)
     return True
 
 
@@ -64,6 +66,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> bo
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.async_shutdown()
+        others = [
+            e
+            for e in hass.config_entries.async_loaded_entries(entry.domain)
+            if e.entry_id != entry.entry_id
+        ]
+        if not others:
+            await async_unload_frontend(hass)
     return unloaded
 
 

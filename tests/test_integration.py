@@ -409,13 +409,14 @@ async def test_cost_sensors_unknown_without_energy_dashboard(
 async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:
     """The card JS is served, and without a storage dashboard it is loaded as a module."""
     assert await async_setup_component(hass, "http", {})
-    client = await hass_client()
     with patch.object(frontend_cards, "add_extra_js_url") as add_js:
         entry = await _setup(hass, {"option": "tempo", "power": 15})
     url = frontend_cards.versioned_url()
     assert url.startswith(f"{frontend_cards.CARD_URL}?v=")
     add_js.assert_called_once_with(hass, url)
 
+    # after the setup: the test client freezes the router
+    client = await hass_client()
     response = await client.get(frontend_cards.CARD_URL)
     assert response.status == 200
     assert "tarif-electricite-card" in await response.text()

@@ -154,6 +154,12 @@
       },
       "cost_30d": {
         "name": "Coût des 30 derniers jours"
+      },
+      "cost_today": {
+        "name": "Coût du jour"
+      },
+      "cost_yesterday": {
+        "name": "Coût de la veille"
       }
     }
   }

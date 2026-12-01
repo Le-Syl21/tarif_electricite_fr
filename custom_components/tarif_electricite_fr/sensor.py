@@ -20,9 +20,17 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from . import tempo
-from .const import COST_REFRESH, COST_WINDOWS, OBJECT_IDS, OPTION_TEMPO, PERIODS, TEMPO_COLOURS
+from .const import (
+    COST_DAYS,
+    COST_REFRESH,
+    COST_WINDOWS,
+    OBJECT_IDS,
+    OPTION_TEMPO,
+    PERIODS,
+    TEMPO_COLOURS,
+)
 from .coordinator import TarifConfigEntry, TarifCoordinator
-from .cost import async_cost_statistics, async_energy_cost, subscription_share
+from .cost import async_cost_statistics, async_energy_cost, day_bounds, subscription_share
 from .entity import device_info
 from .periods import tempo_day
 
@@ -157,6 +165,9 @@ async def async_setup_entry(
     async_add_entities(
         TarifCostSensor(coordinator, key, window) for key, window in COST_WINDOWS.items()
     )
+    async_add_entities(
+        TarifCostSensor(coordinator, key, day=offset) for key, offset in COST_DAYS.items()
+    )
 
 
 class TarifSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
@@ -184,7 +195,10 @@ class TarifSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
 
 
 class TarifCostSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
-    """What the last `window` cost: the energy dashboard's cost, plus the subscription pro rata.
+    """What a period cost: the energy dashboard's cost, plus the subscription pro rata.
+
+    The period is a sliding ``window``, or a calendar ``day`` (0 today so far,
+    -1 yesterday; see `day_bounds`).
 
     Unknown while no grid connection of the energy dashboard is priced by this
     entry, or while the recorder has no cost statistics for the window yet.
@@ -195,10 +209,18 @@ class TarifCostSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
     _attr_native_unit_of_measurement = CURRENCY_EURO
     _attr_suggested_display_precision = 2
 
-    def __init__(self, coordinator: TarifCoordinator, key: str, window: timedelta) -> None:
+    def __init__(
+        self,
+        coordinator: TarifCoordinator,
+        key: str,
+        window: timedelta | None = None,
+        *,
+        day: int | None = None,
+    ) -> None:
         super().__init__(coordinator)
         entry = coordinator.config_entry
         self._window = window
+        self._day = day
         self._attr_translation_key = key
         self._attr_unique_id = f"{entry.unique_id}_{key}"
         self.entity_id = f"sensor.{OBJECT_IDS[key]}"
@@ -221,18 +243,25 @@ class TarifCostSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
     async def _async_refresh(self, _now: datetime | None = None) -> None:
         tariff = self.coordinator.data.tariff if self.coordinator.data else None
         statistics = await async_cost_statistics(self.hass, self.coordinator.config_entry.entry_id)
-        end = dt_util.utcnow()
-        start = end - self._window
+        now = dt_util.utcnow()
+        if self._day is None:
+            start, end, days = now - self._window, now, self._window / timedelta(days=1)
+        else:
+            start, end, days = day_bounds(self.coordinator.option, now, self._day)
         energy = await async_energy_cost(self.hass, statistics, start, end) if statistics else None
         if tariff is None or energy is None:
             self._attr_native_value = None
             self._attr_extra_state_attributes = {}
         else:
-            subscription = subscription_share(tariff.subscription_monthly, self._window)
+            subscription = subscription_share(tariff.subscription_monthly, timedelta(days=days))
             self._attr_native_value = round(energy + subscription, 2)
             self._attr_extra_state_attributes = {
                 "energy_cost": round(energy, 2),
                 "subscription_share": round(subscription, 2),
                 "since": dt_util.as_local(start).isoformat(timespec="minutes"),
             }
+            if self._day is not None and self._day < 0:
+                self._attr_extra_state_attributes["until"] = dt_util.as_local(end).isoformat(
+                    timespec="minutes"
+                )
         self.async_write_ha_state()

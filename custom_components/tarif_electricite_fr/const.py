@@ -69,6 +69,9 @@ COST_WINDOWS: Final = {
     "cost_7d": timedelta(days=7),
     "cost_30d": timedelta(days=30),
 }
+# Calendar days of the cost sensors: 0 is the day running now, -1 the day before.
+# A day runs from midnight, or from 06:00 with Tempo, as the Tempo colour does.
+COST_DAYS: Final = {"cost_today": 0, "cost_yesterday": -1}
 COST_REFRESH: Final = timedelta(minutes=5)
 
 # Entity ids are fixed, and in French, whatever the language of Home Assistant:
@@ -95,4 +98,6 @@ OBJECT_IDS: Final = {
     "cost_24h": "cout_24_heures",
     "cost_7d": "cout_7_jours",
     "cost_30d": "cout_30_jours",
+    "cost_today": "cout_du_jour",
+    "cost_yesterday": "cout_de_la_veille",
 }

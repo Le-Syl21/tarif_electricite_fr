@@ -27,10 +27,11 @@ Pour une option et une puissance souscrite, l'intégration crée :
 | `sensor.couleur_du_jour` · `sensor.couleur_de_demain` | Tempo | Couleur Tempo | Bleu / Blanc / Rouge |
 | `sensor.jours_bleus_restants` · `sensor.jours_blancs_restants` · `sensor.jours_rouges_restants` | Tempo | Jours restants dans la saison | 281 / 43 / 22 |
 | `sensor.cout_derniere_heure` · `sensor.cout_24_heures` · `sensor.cout_7_jours` · `sensor.cout_30_jours` | toutes | Ce qu'a coûté l'électricité sur la dernière heure, les dernières 24 h, 7 et 30 jours glissants, abonnement compris (voir plus bas) | 3,42 € |
+| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` | toutes | Ce que coûte la journée en cours depuis son début, et ce qu'a coûté la veille entière, abonnement compris. Une journée va de minuit à minuit, et **de 6 h à 6 h en Tempo**, comme la couleur et les prix | 1,35 € · 4,12 € |
 
 En option Base il n'y a qu'un prix : c'est `sensor.prix_kwh_actuel`, sans capteur de période supplémentaire.
 
-Les quatre capteurs de coût reprennent le coût que le tableau de bord Énergie calcule pour votre raccordement au réseau, à condition que son prix soit `sensor.prix_kwh_actuel`, et y ajoutent la part d'abonnement de la période (mensuel × 12 / 365 par jour). Ils sont recalculés toutes les 5 minutes, à partir des statistiques que le recorder garde sans limite de durée : la fenêtre de 30 jours marche même si l'historique n'est gardé que 10 jours. Sans tableau de bord Énergie configuré, ils restent inconnus. Les attributs `energy_cost` et `subscription_share` donnent les deux parts séparément.
+Les capteurs de coût reprennent le coût que le tableau de bord Énergie calcule pour votre raccordement au réseau, à condition que son prix soit `sensor.prix_kwh_actuel`, et y ajoutent la part d'abonnement de la période (mensuel × 12 / 365 par jour ; pour la journée en cours, la part déjà écoulée). Ils sont recalculés toutes les 5 minutes, à partir des statistiques que le recorder garde sans limite de durée : la fenêtre de 30 jours marche même si l'historique n'est gardé que 10 jours. Sans tableau de bord Énergie configuré, ils restent inconnus. Les attributs `energy_cost` et `subscription_share` donnent les deux parts séparément.
 
 Les identifiants sont **les mêmes chez tout le monde**, quelle que soit la langue de Home Assistant : les exemples ci-dessous marchent tels quels. Les libellés affichés, eux, sont traduits. Le capteur binaire existe aussi en option Base, où il reste éteint, pour qu'une automatisation écrite pour un contrat fonctionne avec les autres.
 
@@ -92,6 +93,7 @@ L'intégration ajoute sa carte au tableau de bord, sans rien installer : *Modifi
 - **Base** : le prix du kWh.
 - **Heures Creuses** : les deux prix, celui en cours mis en avant, et l'heure du prochain changement.
 - **Tempo** : la couleur d'aujourd'hui et de demain, les six prix (celui en cours en gras), le prochain changement et les jours restants (`show_remaining: false` pour les masquer).
+- En bas, pour toutes les options : ce qu'a coûté la veille et ce que coûte la journée en cours, dès que le tableau de bord Énergie a un coût pour le compteur (voir les capteurs de coût).
 
 ### Installation
 
@@ -161,10 +163,11 @@ For one pricing option and one subscribed power, the integration creates:
 | `sensor.couleur_du_jour` · `sensor.couleur_de_demain` | Tempo | Tempo colour | Blue / White / Red |
 | `sensor.jours_bleus_restants` · `sensor.jours_blancs_restants` · `sensor.jours_rouges_restants` | Tempo | Days left in the season | 281 / 43 / 22 |
 | `sensor.cout_derniere_heure` · `sensor.cout_24_heures` · `sensor.cout_7_jours` · `sensor.cout_30_jours` | all | What electricity cost over the last hour, 24 hours, 7 and 30 sliding days, subscription included (see below) | €3.42 |
+| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` | all | What the current day costs so far, and what the whole previous day cost, subscription included. A day runs from midnight to midnight, and **from 06:00 to 06:00 with Tempo**, like the colour and the prices | €1.35 · €4.12 |
 
 The Base option has a single price: that is `sensor.prix_kwh_actuel`, with no extra per-period sensor.
 
-The four cost sensors take the cost the energy dashboard computes for your grid connection, as long as its price is `sensor.prix_kwh_actuel`, and add the subscription's share of the window (monthly × 12 / 365 per day). They are recomputed every 5 minutes from the statistics the recorder keeps with no time limit, so the 30-day window works even if the history is only kept 10 days. Without an energy dashboard set up, they stay unknown. The `energy_cost` and `subscription_share` attributes give both parts separately.
+The cost sensors take the cost the energy dashboard computes for your grid connection, as long as its price is `sensor.prix_kwh_actuel`, and add the subscription's share of the period (monthly × 12 / 365 per day; for the current day, the part already gone). They are recomputed every 5 minutes from the statistics the recorder keeps with no time limit, so the 30-day window works even if the history is only kept 10 days. Without an energy dashboard set up, they stay unknown. The `energy_cost` and `subscription_share` attributes give both parts separately.
 
 The ids are French on every install, on purpose: this integration only ever follows the French regulated tariff, so an example copied from this page or from a forum works as it is.
 
@@ -198,6 +201,7 @@ The integration adds its own card to the dashboard, nothing to install: *Edit da
 - **Base**: the price of the kWh.
 - **Heures Creuses**: both prices, the current one highlighted, and when the next change comes.
 - **Tempo**: today's and tomorrow's colours, the six prices (the current one in bold), the next change and the days left (`show_remaining: false` hides them).
+- At the bottom, for every option: what yesterday cost and what today costs so far, once the energy dashboard has a cost for the meter (see the cost sensors).
 
 ### Installation
 

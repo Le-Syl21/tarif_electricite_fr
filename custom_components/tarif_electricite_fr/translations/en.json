@@ -154,6 +154,12 @@
       },
       "cost_30d": {
         "name": "Cost, last 30 days"
+      },
+      "cost_today": {
+        "name": "Cost, today"
+      },
+      "cost_yesterday": {
+        "name": "Cost, yesterday"
       }
     }
   }

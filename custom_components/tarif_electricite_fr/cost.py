@@ -12,11 +12,13 @@ of the window, at the same daily rate the energy dashboard fixed cost uses.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
+from .const import OPTION_TEMPO, TEMPO_DAY_START_HOUR
 from .energy import daily_cost
 
 _LOGGER = logging.getLogger(__name__)
@@ -75,3 +77,28 @@ async def async_energy_cost(
 def subscription_share(subscription_monthly: float, window: timedelta) -> float:
     """The part of the subscription that falls in a window, in EUR."""
     return daily_cost(subscription_monthly) * (window / timedelta(days=1))
+
+
+def day_bounds(option: str, now: datetime, offset: int) -> tuple[datetime, datetime, float]:
+    """Start and end of a calendar day, and the share of the day's subscription it carries.
+
+    ``offset`` 0 is the day running at ``now`` (it ends at ``now``, its
+    subscription share is the elapsed part of the day), -1 the day before (a
+    whole day). A day starts at midnight, or at 06:00 with Tempo, where the
+    colour and the prices change. Times are local, so a day is 23 or 25 hours
+    long at a clock change and still counts as one day of subscription.
+    """
+    local = dt_util.as_local(now)
+    hour = TEMPO_DAY_START_HOUR if option == OPTION_TEMPO else 0
+    day = local.date() - timedelta(days=1) if local.hour < hour else local.date()
+    day += timedelta(days=offset)
+
+    def start_of(d):
+        # In UTC: two datetimes sharing a tzinfo subtract as wall clock times,
+        # which would make every day 24 hours long.
+        return dt_util.as_utc(datetime.combine(d, time(hour), tzinfo=local.tzinfo))
+
+    start, next_start = start_of(day), start_of(day + timedelta(days=1))
+    if offset == 0:
+        return start, now, (now - start) / (next_start - start)
+    return start, next_start, 1.0

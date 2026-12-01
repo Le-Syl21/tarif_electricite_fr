@@ -389,13 +389,25 @@ async def test_cost_sensors_add_the_subscription_pro_rata(
         ("sensor.cout_24_heures", 1),
         ("sensor.cout_7_jours", 7),
         ("sensor.cout_30_jours", 30),
+        ("sensor.cout_du_jour", 0.5),
+        ("sensor.cout_de_la_veille", 1),
     ]:
         state = hass.states.get(entity_id)
         assert float(state.state) == round(1.5 + day * days, 2), entity_id
         assert state.attributes["energy_cost"] == 1.5
         assert state.attributes["subscription_share"] == round(day * days, 2)
         assert state.attributes["unit_of_measurement"] == "€"
-    assert sorted(w.total_seconds() for w in windows) == [3600, 86400, 7 * 86400, 30 * 86400]
+    assert sorted(w.total_seconds() for w in windows) == [
+        3600,
+        12 * 3600,
+        86400,
+        86400,
+        7 * 86400,
+        30 * 86400,
+    ]
+    assert hass.states.get("sensor.cout_de_la_veille").attributes["until"] == (
+        "2026-09-19T00:00+02:00"
+    )
 
 
 async def test_cost_sensors_unknown_without_energy_dashboard(

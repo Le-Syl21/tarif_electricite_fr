@@ -3,6 +3,9 @@
 // Base shows the price. Heures pleines / heures creuses shows both prices, the
 // current one first in weight, and when the next change comes. Tempo shows the
 // six prices, the current one in bold, with the colours of today and tomorrow.
+// Under the prices: what yesterday cost and what today costs so far (a day runs
+// from midnight, from 06:00 with Tempo), when the energy dashboard prices the
+// meter with this integration.
 //
 // The entities are found through the entity registry (platform and translation
 // key), so the card needs no configuration and survives renamed entities.
@@ -33,7 +36,8 @@ const STRINGS = {
     next_hp: "Peak hours from {time}",
     tomorrow_at: "tomorrow {time}",
     remaining: "Days left: {bleu} blue · {blanc} white · {rouge} red",
-    valid_from: "Prices since {date}",
+    cost_yesterday: "Yesterday",
+    cost_today: "Today so far",
     device: "Contract",
     title: "Title",
     show_remaining: "Show the Tempo days left",
@@ -58,7 +62,8 @@ const STRINGS = {
     next_hp: "Heures pleines à {time}",
     tomorrow_at: "demain {time}",
     remaining: "Jours restants : {bleu} bleus · {blanc} blancs · {rouge} rouges",
-    valid_from: "Prix en vigueur depuis le {date}",
+    cost_yesterday: "Hier",
+    cost_today: "Aujourd'hui",
     device: "Contrat",
     title: "Titre",
     show_remaining: "Afficher les jours Tempo restants",
@@ -153,16 +158,22 @@ class TarifElectriciteCard extends HTMLElement {
     return translate(this._hass, offpeakOn ? "next_hp" : "next_hc", { time });
   }
 
-  _validFrom() {
-    const value = this._state("valid_from")?.state;
-    if (!value || value === "unknown" || value === "unavailable") return "";
-    const date = new Date(`${value}T12:00:00`);
-    if (Number.isNaN(date.getTime())) return "";
-    const lang = userLanguage(this._hass);
-    let text = date.toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
-    // French writes the first of the month as an ordinal: "1er août"
-    if (String(lang).toLowerCase().startsWith("fr") && date.getDate() === 1) text = text.replace(/^1(?=\s)/, "1er");
-    return translate(this._hass, "valid_from", { date: text });
+
+  _money(value) {
+    return value.toLocaleString(userLanguage(this._hass), { style: "currency", currency: "EUR" });
+  }
+
+  // "Hier 4,12 €   Aujourd'hui 1,35 €": hidden until the energy dashboard has a cost
+  _renderCost() {
+    const cells = ["cost_yesterday", "cost_today"]
+      .map((key) => [key, numberOrNull(this._state(key))])
+      .filter(([, value]) => value !== null)
+      .map(([key, value]) => `
+        <div class="cost">
+          <span class="cost-label">${escapeHtml(translate(this._hass, key))}</span>
+          <span class="cost-value">${escapeHtml(this._money(value))}</span>
+        </div>`);
+    return cells.length ? `<div class="costs">${cells.join("")}</div>` : "";
   }
 
   _renderBase() {
@@ -249,13 +260,13 @@ class TarifElectriciteCard extends HTMLElement {
     else if (keys.price_hp) body = this._renderHpHc();
     else body = this._renderBase();
 
-    const validFrom = keys.price_now ? this._validFrom() : "";
+    const cost = keys.price_now ? this._renderCost() : "";
     const html = `
       <ha-card>
         <div class="content">
           ${title ? `<div class="title">${escapeHtml(title)}</div>` : ""}
           ${body}
-          ${validFrom ? `<div class="foot">${escapeHtml(validFrom)}</div>` : ""}
+          ${cost}
         </div>
       </ha-card>
       <style>${STYLE}</style>`;
@@ -330,7 +341,13 @@ const STYLE = `
   .line { display: flex; align-items: center; gap: 6px; font-size: 0.9em; color: var(--primary-text-color); }
   .line ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .muted { color: var(--secondary-text-color); }
-  .foot { font-size: 0.75em; color: var(--secondary-text-color); }
+  .costs {
+    display: flex; gap: 8px 24px; flex-wrap: wrap; padding-top: 10px;
+    border-top: 1px solid var(--divider-color, rgba(127,127,127,.3));
+  }
+  .cost { display: flex; align-items: baseline; gap: 8px; }
+  .cost-label { color: var(--secondary-text-color); font-size: 0.9em; }
+  .cost-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 `;
 
 if (!customElements.get(CARD_TYPE)) customElements.define(CARD_TYPE, TarifElectriciteCard);

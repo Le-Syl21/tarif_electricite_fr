@@ -332,6 +332,51 @@ async def test_options_flow_hphc_checks_offpeak(hass: HomeAssistant, network) ->
     assert result["errors"] == {"offpeak_hours": "invalid_offpeak"}
 
 
+async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None:
+    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"offpeak_hours": "22:00-06:00", "offpeak_hours_summer": "le midi"}
+    )
+    assert result["errors"] == {"offpeak_hours_summer": "invalid_offpeak"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "offpeak_hours": "HC (1H00-7H00;13H00-15H00)",
+            "offpeak_hours_summer": " HC (2H00-7H00;11H00-14H00) ",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {
+        "offpeak_hours": "HC (1H00-7H00;13H00-15H00)",
+        "offpeak_hours_summer": "HC (2H00-7H00;11H00-14H00)",
+    }
+    # emptied again: the same hours all year
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"offpeak_hours": "22:00-06:00"}
+    )
+    assert entry.options == {"offpeak_hours": "22:00-06:00"}
+
+
+async def test_offpeak_binary_follows_the_season(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(datetime(2027, 7, 15, 12, 0, tzinfo=PARIS))
+    await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "HC (1H00-7H00;13H00-15H00)",
+            "offpeak_hours_summer": "HC (2H00-7H00;11H00-14H00)",
+        },
+    )
+    offpeak = hass.states.get("binary_sensor.heures_creuses")
+    # noon in July: summer hours (11:00-14:00), off-peak; winter ones would say peak
+    assert offpeak.state == "on"
+    assert offpeak.attributes["next_change"] == "2027-07-15T14:00:00+02:00"
+
+
 def _cost_grid(**flow) -> dict:
     return {**_grid("sensor.prix_kwh_actuel"), **flow}
 

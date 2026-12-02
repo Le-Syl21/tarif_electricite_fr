@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 
 from .const import (
     OPTION_BASE,
     OPTION_HPHC,
+    SUMMER_FIRST_MONTH,
+    SUMMER_LAST_MONTH,
     TEMPO_DAY_START_HOUR,
     TEMPO_OFFPEAK_START_HOUR,
 )
@@ -57,6 +60,23 @@ def in_ranges(moment: time, ranges: list[tuple[time, time]]) -> bool:
     return False
 
 
+def is_summer(day: date) -> bool:
+    """Summer off-peak season: 1 April to 31 October."""
+    return SUMMER_FIRST_MONTH <= day.month <= SUMMER_LAST_MONTH
+
+
+def seasonal_offpeak(
+    day: date,
+    winter: list[tuple[time, time]],
+    summer: list[tuple[time, time]] | None,
+) -> list[tuple[time, time]]:
+    """The customer's off-peak ranges on ``day``: the summer ones from 1 April
+    to 31 October when there are any, the others the rest of the year."""
+    if summer and is_summer(day):
+        return summer
+    return winter
+
+
 TEMPO_OFFPEAK = [(time(TEMPO_OFFPEAK_START_HOUR), time(TEMPO_DAY_START_HOUR))]
 
 
@@ -69,21 +89,29 @@ def offpeak_ranges(option: str, offpeak: list[tuple[time, time]]) -> list[tuple[
     return TEMPO_OFFPEAK
 
 
-def next_change(now: datetime, ranges: list[tuple[time, time]]) -> datetime | None:
+def next_change(
+    now: datetime,
+    ranges: list[tuple[time, time]] | Callable[[date], list[tuple[time, time]]],
+) -> datetime | None:
     """When off-peak next starts or ends after ``now``; None without ranges.
 
-    Two ranges that touch (22:00-00:00 and 00:00-06:00) make one: only a real
-    switch counts. Times are wall-clock times in ``now``'s time zone.
+    ``ranges`` is a list, or a function giving the ranges of a day when they
+    change with the season (the switch then happens at midnight). Two ranges
+    that touch (22:00-00:00 and 00:00-06:00) make one: only a real switch
+    counts. Times are wall-clock times in ``now``'s time zone.
     """
-    if not ranges:
+    ranges_on = ranges if callable(ranges) else (lambda _day: ranges)
+    today = ranges_on(now.date())
+    if not today:
         return None
-    current = in_ranges(now.time(), ranges)
-    bounds = sorted({t for pair in ranges for t in pair})
+    current = in_ranges(now.time(), today)
     for days in range(3):
         day = now.date() + timedelta(days=days)
+        day_ranges = ranges_on(day)
+        bounds = sorted({t for pair in day_ranges for t in pair} | {time(0)})
         for bound in bounds:
             moment = datetime.combine(day, bound, tzinfo=now.tzinfo)
-            if moment > now and in_ranges(bound, ranges) != current:
+            if moment > now and in_ranges(bound, day_ranges) != current:
                 return moment
     return None
 

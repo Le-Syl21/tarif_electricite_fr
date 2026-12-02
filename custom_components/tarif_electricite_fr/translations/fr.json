@@ -13,10 +13,12 @@
         "description": "La puissance en kVA indiquée sur votre facture.",
         "data": {
           "power": "Puissance souscrite",
-          "offpeak_hours": "Heures creuses"
+          "offpeak_hours": "Heures creuses",
+          "offpeak_hours_summer": "Heures creuses d'été (facultatif)"
         },
         "data_description": {
-          "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30)."
+          "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30). Si elles changent avec la saison, indiquez ici celles d'hiver (du 1er novembre au 31 mars).",
+          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année."
         }
       }
     },
@@ -32,10 +34,12 @@
       "init": {
         "title": "Réglages",
         "data": {
-          "offpeak_hours": "Heures creuses"
+          "offpeak_hours": "Heures creuses",
+          "offpeak_hours_summer": "Heures creuses d'été (facultatif)"
         },
         "data_description": {
-          "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30)."
+          "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30). Si elles changent avec la saison, indiquez ici celles d'hiver (du 1er novembre au 31 mars).",
+          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année."
         }
       }
     },

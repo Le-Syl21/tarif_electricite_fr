@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, time
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
@@ -47,14 +48,15 @@ class OffpeakBinarySensor(CoordinatorEntity[TarifCoordinator], BinarySensorEntit
     def available(self) -> bool:
         return True
 
-    def _ranges(self):
-        return offpeak_ranges(self.coordinator.option, self.coordinator.offpeak)
+    def _ranges_on(self, day: date) -> list[tuple[time, time]]:
+        return offpeak_ranges(self.coordinator.option, self.coordinator.offpeak_on(day))
 
     @property
     def is_on(self) -> bool:
-        return in_ranges(dt_util.now().time(), self._ranges())
+        now = dt_util.now()
+        return in_ranges(now.time(), self._ranges_on(now.date()))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        change = next_change(dt_util.now(), self._ranges())
+        change = next_change(dt_util.now(), self._ranges_on)
         return {"next_change": change.isoformat() if change else None}

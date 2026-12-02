@@ -13,10 +13,12 @@
         "description": "The power in kVA written on your bill.",
         "data": {
           "power": "Subscribed power",
-          "offpeak_hours": "Off-peak hours"
+          "offpeak_hours": "Off-peak hours",
+          "offpeak_hours_summer": "Off-peak hours in summer (optional)"
         },
         "data_description": {
-          "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30)."
+          "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30). If they change with the season, write the winter ones (1 November to 31 March) here.",
+          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year."
         }
       }
     },
@@ -32,10 +34,12 @@
       "init": {
         "title": "Settings",
         "data": {
-          "offpeak_hours": "Off-peak hours"
+          "offpeak_hours": "Off-peak hours",
+          "offpeak_hours_summer": "Off-peak hours in summer (optional)"
         },
         "data_description": {
-          "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30)."
+          "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30). If they change with the season, write the winter ones (1 November to 31 March) here.",
+          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year."
         }
       }
     },

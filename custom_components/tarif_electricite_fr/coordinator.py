@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from . import tempo
 from .const import (
     CONF_OFFPEAK,
+    CONF_OFFPEAK_SUMMER,
     CONF_OPTION,
     CONF_POWER,
     CRE_URLS,
@@ -30,7 +31,7 @@ from .const import (
     UPDATE_INTERVAL,
     USER_AGENT,
 )
-from .periods import current_period, parse_offpeak
+from .periods import current_period, parse_offpeak, seasonal_offpeak
 from .prices import GridError, Tariff, choose, parse_cre, parse_edf_pdf
 
 _LOGGER = logging.getLogger(__name__)
@@ -70,9 +71,19 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         self._season_fetched: date | None = None
         self._unsub_tick = None
 
+    def offpeak_on(self, day: date) -> list[tuple[time, time]]:
+        """The customer's off-peak ranges on ``day`` (HP/HC), with the season."""
+        options = self.config_entry.options
+        summer = options.get(CONF_OFFPEAK_SUMMER)
+        return seasonal_offpeak(
+            day,
+            parse_offpeak(options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)),
+            parse_offpeak(summer) if summer else None,
+        )
+
     @property
-    def offpeak(self):
-        return parse_offpeak(self.config_entry.options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK))
+    def offpeak(self) -> list[tuple[time, time]]:
+        return self.offpeak_on(dt_util.now().date())
 
     def period_now(self) -> str | None:
         return current_period(self.option, dt_util.now(), self.offpeak, self._colours)

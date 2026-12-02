@@ -8,9 +8,11 @@ import pytest
 from custom_components.tarif_electricite_fr.periods import (
     current_period,
     in_ranges,
+    is_summer,
     next_change,
     offpeak_ranges,
     parse_offpeak,
+    seasonal_offpeak,
     tempo_day,
 )
 from custom_components.tarif_electricite_fr.tempo import quotas, remaining, season_of
@@ -134,3 +136,53 @@ def test_next_change_across_dst():
     end = next_change(datetime(2026, 10, 24, 23, 0, tzinfo=PARIS), offpeak_ranges("tempo", []))
     assert end == datetime(2026, 10, 25, 6, 0, tzinfo=PARIS)
     assert end.utcoffset().total_seconds() == 3600
+
+
+def test_summer_season_is_april_to_october():
+    assert not is_summer(date(2027, 3, 31))
+    assert is_summer(date(2027, 4, 1))
+    assert is_summer(date(2027, 10, 31))
+    assert not is_summer(date(2027, 11, 1))
+
+
+# A customer of the Enedis reform: day and night off-peak hours, more of them
+# by day in summer.
+WINTER = parse_offpeak("HC (1H00-7H00;13H00-15H00)")
+SUMMER = parse_offpeak("HC (2H00-7H00;11H00-14H00)")
+
+
+def test_seasonal_offpeak_picks_the_season():
+    assert seasonal_offpeak(date(2027, 1, 15), WINTER, SUMMER) == WINTER
+    assert seasonal_offpeak(date(2027, 7, 15), WINTER, SUMMER) == SUMMER
+    # without summer hours, the same all year
+    assert seasonal_offpeak(date(2027, 7, 15), WINTER, None) == WINTER
+
+
+def test_next_change_across_the_season_switch():
+    def ranges_on(day):
+        return seasonal_offpeak(day, WINTER, SUMMER)
+
+    # 31 March at 16:00: the winter hours would start off-peak at 01:00, but
+    # 1 April has the summer ones, which start at 02:00.
+    assert next_change(datetime(2027, 3, 31, 16, 0, tzinfo=PARIS), ranges_on) == datetime(
+        2027, 4, 1, 2, 0, tzinfo=PARIS
+    )
+    # 1 April at 10:00: summer off-peak starts at 11:00, not 13:00.
+    assert next_change(datetime(2027, 4, 1, 10, 0, tzinfo=PARIS), ranges_on) == datetime(
+        2027, 4, 1, 11, 0, tzinfo=PARIS
+    )
+
+
+def test_next_change_switch_at_midnight():
+    # 23:00-07:00 in summer, 22:00-06:00 in winter: on 31 October (summer)
+    # off-peak starts at 23:00, and that night ends at 06:00, the winter time
+    # of 1 November.
+    def ranges_on(day):
+        return seasonal_offpeak(day, parse_offpeak("22:00-06:00"), parse_offpeak("23:00-07:00"))
+
+    assert next_change(datetime(2027, 10, 31, 22, 30, tzinfo=PARIS), ranges_on) == datetime(
+        2027, 10, 31, 23, 0, tzinfo=PARIS
+    )
+    assert next_change(datetime(2027, 10, 31, 23, 30, tzinfo=PARIS), ranges_on) == datetime(
+        2027, 11, 1, 6, 0, tzinfo=PARIS
+    )

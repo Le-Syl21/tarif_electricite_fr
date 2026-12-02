@@ -8,6 +8,10 @@ DOMAIN: Final = "tarif_electricite_fr"
 CONF_OPTION: Final = "option"
 CONF_POWER: Final = "power"
 CONF_OFFPEAK: Final = "offpeak_hours"
+# Optional: the off-peak hours from 1 April to 31 October when they differ
+# (Enedis reform, phase 2 from 1 December 2026); CONF_OFFPEAK then holds the
+# winter ones.
+CONF_OFFPEAK_SUMMER: Final = "offpeak_hours_summer"
 # Option of 1.2, removed in 1.3: only read to clean up after it
 CONF_ENERGY_FIXED_COST: Final = "energy_fixed_cost"
 
@@ -31,6 +35,11 @@ PERIODS: Final = {
 }
 
 DEFAULT_OFFPEAK: Final = "22:00-06:00"
+
+# Off-peak seasons of the Enedis reform: summer from 1 April to 31 October,
+# winter from 1 November to 31 March.
+SUMMER_FIRST_MONTH: Final = 4
+SUMMER_LAST_MONTH: Final = 10
 
 # Tempo days run from 06:00 to 06:00 the next day; off-peak is 22:00-06:00.
 TEMPO_DAY_START_HOUR: Final = 6

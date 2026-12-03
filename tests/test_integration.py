@@ -475,16 +475,24 @@ async def _daily_costs(client, device_id: str, **extra) -> dict:
 
 
 async def test_daily_costs(
-    hass: HomeAssistant, network, energy, hass_ws_client, freezer: FrozenDateTimeFactory
+    hass: HomeAssistant,
+    network,
+    energy,
+    hass_ws_client,
+    hass_admin_user,
+    hass_access_token,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
     from homeassistant.helpers import entity_registry as er
 
-    client = await hass_ws_client(hass)  # before the clock moves: its token would not be valid
     # 05:00 on 3 December: the Tempo day running is still the 2nd
     freezer.move_to(datetime(2026, 12, 3, 5, tzinfo=PARIS))
     hass.data["energy"] = {"cost_sensors": {"sensor.meter": "sensor.meter_cost"}}
     energy.data["energy_sources"] = [_cost_grid()]
     entry = await _setup(hass, {"option": "tempo", "power": 9})
+    # The fixture's token dates from before the clock moved
+    refresh_token = next(iter(hass_admin_user.refresh_tokens.values()))
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh_token))
     entry.runtime_data.data.colours[date(2026, 12, 1)] = "blanc"
     entry.runtime_data.data.colours[date(2026, 12, 2)] = "rouge"
     device_id = er.async_get(hass).async_get("sensor.prix_kwh_actuel").device_id
@@ -527,8 +535,8 @@ async def test_daily_costs(
 
 
 async def test_daily_costs_errors(hass: HomeAssistant, network, hass_ws_client) -> None:
-    client = await hass_ws_client(hass)
     await _setup(hass, {"option": "base", "power": 18})
+    client = await hass_ws_client(hass)
     answer = await _daily_costs(client, "nope")
     assert answer["error"]["code"] == "not_found"
     answer = await _daily_costs(client, "nope", days=0)

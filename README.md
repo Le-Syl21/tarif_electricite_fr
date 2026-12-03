@@ -27,7 +27,7 @@ Pour une option et une puissance souscrite, l'intégration crée :
 | `sensor.couleur_du_jour` · `sensor.couleur_de_demain` | Tempo | Couleur Tempo | Bleu / Blanc / Rouge |
 | `sensor.jours_bleus_restants` · `sensor.jours_blancs_restants` · `sensor.jours_rouges_restants` | Tempo | Jours restants dans la saison | 281 / 43 / 22 |
 | `sensor.cout_derniere_heure` · `sensor.cout_24_heures` · `sensor.cout_7_jours` · `sensor.cout_30_jours` | toutes | Ce qu'a coûté l'électricité sur la dernière heure, les dernières 24 h, 7 et 30 jours glissants, abonnement compris (voir plus bas) | 3,42 € |
-| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` | toutes | Ce que coûte la journée en cours depuis son début, et ce qu'a coûté la veille entière, abonnement compris. Une journée va de minuit à minuit, et **de 6 h à 6 h en Tempo**, comme la couleur et les prix | 1,35 € · 4,12 € |
+| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` · `sensor.cout_de_l_avant_veille` | toutes | Ce que coûte la journée en cours depuis son début, et ce qu'ont coûté la veille et l'avant-veille entières, abonnement compris. En Tempo, l'attribut `colour` donne la couleur du jour. Une journée va de minuit à minuit, et **de 6 h à 6 h en Tempo**, comme la couleur et les prix | 1,35 € · 4,12 € |
 
 En option Base il n'y a qu'un prix : c'est `sensor.prix_kwh_actuel`, sans capteur de période supplémentaire.
 
@@ -93,7 +93,7 @@ L'intégration ajoute sa carte au tableau de bord, sans rien installer : *Modifi
 - **Base** : le prix du kWh.
 - **Heures Creuses** : les deux prix, celui en cours mis en avant, et l'heure du prochain changement.
 - **Tempo** : la couleur d'aujourd'hui et de demain, les six prix (celui en cours en gras), le prochain changement et les jours restants (`show_remaining: false` pour les masquer).
-- En bas, pour toutes les options : ce qu'a coûté la veille et ce que coûte la journée en cours, dès que le tableau de bord Énergie a un coût pour le compteur (voir les capteurs de coût).
+- En bas, pour toutes les options : ce qu'ont coûté l'avant-veille et la veille, et ce que coûte la journée en cours, aux couleurs des jours en Tempo. Un clic ouvre un graphique de l'évolution : un point par jour, à la hauteur de ce que le jour a coûté et à sa couleur, sur 30 jours, 90 jours ou un an. L'abonnement des jours passés est compté au tarif actuel. Ces cases apparaissent dès que le tableau de bord Énergie a un coût pour le compteur (voir les capteurs de coût).
 
 ### Installation
 
@@ -163,7 +163,7 @@ For one pricing option and one subscribed power, the integration creates:
 | `sensor.couleur_du_jour` · `sensor.couleur_de_demain` | Tempo | Tempo colour | Blue / White / Red |
 | `sensor.jours_bleus_restants` · `sensor.jours_blancs_restants` · `sensor.jours_rouges_restants` | Tempo | Days left in the season | 281 / 43 / 22 |
 | `sensor.cout_derniere_heure` · `sensor.cout_24_heures` · `sensor.cout_7_jours` · `sensor.cout_30_jours` | all | What electricity cost over the last hour, 24 hours, 7 and 30 sliding days, subscription included (see below) | €3.42 |
-| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` | all | What the current day costs so far, and what the whole previous day cost, subscription included. A day runs from midnight to midnight, and **from 06:00 to 06:00 with Tempo**, like the colour and the prices | €1.35 · €4.12 |
+| `sensor.cout_du_jour` · `sensor.cout_de_la_veille` · `sensor.cout_de_l_avant_veille` | all | What the current day costs so far, and what the whole previous day and the one before cost, subscription included. With Tempo, the `colour` attribute is the colour of the day. A day runs from midnight to midnight, and **from 06:00 to 06:00 with Tempo**, like the colour and the prices | €1.35 · €4.12 |
 
 The Base option has a single price: that is `sensor.prix_kwh_actuel`, with no extra per-period sensor.
 
@@ -201,7 +201,7 @@ The integration adds its own card to the dashboard, nothing to install: *Edit da
 - **Base**: the price of the kWh.
 - **Heures Creuses**: both prices, the current one highlighted, and when the next change comes.
 - **Tempo**: today's and tomorrow's colours, the six prices (the current one in bold), the next change and the days left (`show_remaining: false` hides them).
-- At the bottom, for every option: what yesterday cost and what today costs so far, once the energy dashboard has a cost for the meter (see the cost sensors).
+- At the bottom, for every option: what the last two days cost and what today costs so far, in the colours of the days with Tempo. A click opens a graph of how it evolves: one point per day, at the height of what the day cost and in its colour, over 30 days, 90 days or a year. Past days count the subscription at its current price. These tiles appear once the energy dashboard has a cost for the meter (see the cost sensors).
 
 ### Installation
 

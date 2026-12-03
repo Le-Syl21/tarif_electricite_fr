@@ -3,9 +3,10 @@
 // Base shows the price. Heures pleines / heures creuses shows both prices, the
 // current one first in weight, and when the next change comes. Tempo shows the
 // six prices, the current one in bold, with the colours of today and tomorrow.
-// Under the prices: what yesterday cost and what today costs so far (a day runs
-// from midnight, from 06:00 with Tempo), when the energy dashboard prices the
-// meter with this integration.
+// Under the prices: what the last two days cost and what today costs so far (a
+// day runs from midnight, from 06:00 with Tempo), in the colour of the day with
+// Tempo, when the energy dashboard prices the meter with this integration. A
+// click on them opens a graph: one point per day, its cost and its colour.
 //
 // The entities are found through the entity registry (platform and translation
 // key), so the card needs no configuration and survives renamed entities.
@@ -36,8 +37,17 @@ const STRINGS = {
     next_hp: "Peak hours from {time}",
     tomorrow_at: "tomorrow {time}",
     remaining: "Days left: {bleu} blue · {blanc} white · {rouge} red",
+    cost_2_days_ago: "2 days ago",
     cost_yesterday: "Yesterday",
     cost_today: "Today so far",
+    history: "Cost per day",
+    close: "Close",
+    range: "{count} days",
+    range_365: "1 year",
+    running: "so far",
+    loading: "Loading…",
+    no_history: "No cost recorded over this period",
+    history_error: "The history could not be loaded. Reload the page, or restart Home Assistant after an update.",
     device: "Contract",
     title: "Title",
     show_remaining: "Show the Tempo days left",
@@ -62,8 +72,17 @@ const STRINGS = {
     next_hp: "Heures pleines à {time}",
     tomorrow_at: "demain {time}",
     remaining: "Jours restants : {bleu} bleus · {blanc} blancs · {rouge} rouges",
+    cost_2_days_ago: "Avant-hier",
     cost_yesterday: "Hier",
     cost_today: "Aujourd'hui",
+    history: "Coût par jour",
+    close: "Fermer",
+    range: "{count} jours",
+    range_365: "1 an",
+    running: "en cours",
+    loading: "Chargement…",
+    no_history: "Aucun coût enregistré sur cette période",
+    history_error: "L'historique n'a pas pu être chargé. Rechargez la page, ou redémarrez Home Assistant après une mise à jour.",
     device: "Contrat",
     title: "Titre",
     show_remaining: "Afficher les jours Tempo restants",
@@ -163,17 +182,138 @@ class TarifElectriciteCard extends HTMLElement {
     return value.toLocaleString(userLanguage(this._hass), { style: "currency", currency: "EUR" });
   }
 
-  // "Hier 4,12 €   Aujourd'hui 1,35 €": hidden until the energy dashboard has a cost
+  // Three tiles, hidden until the energy dashboard has a cost; a click opens the history
   _renderCost() {
-    const cells = ["cost_yesterday", "cost_today"]
-      .map((key) => [key, numberOrNull(this._state(key))])
-      .filter(([, value]) => value !== null)
-      .map(([key, value]) => `
-        <div class="cost">
+    const tiles = ["cost_2_days_ago", "cost_yesterday", "cost_today"]
+      .map((key) => [key, this._state(key)])
+      .filter(([, state]) => numberOrNull(state) !== null)
+      .map(([key, state]) => {
+        const colour = state.attributes?.colour;
+        return `
+        <button type="button" class="cost ${COLOURS.includes(colour) ? colour : ""}" title="${escapeHtml(translate(this._hass, "history"))}">
           <span class="cost-label">${escapeHtml(translate(this._hass, key))}</span>
-          <span class="cost-value">${escapeHtml(this._money(value))}</span>
-        </div>`);
-    return cells.length ? `<div class="costs">${cells.join("")}</div>` : "";
+          <span class="cost-value">${escapeHtml(this._money(numberOrNull(state)))}</span>
+        </button>`;
+      });
+    return tiles.length ? `<div class="costs">${tiles.join("")}</div>` : "";
+  }
+
+  async _openHistory(range = 30) {
+    const dialog = this.shadowRoot.querySelector("dialog");
+    if (!dialog.open) dialog.showModal();
+    const request = (this._request = (this._request || 0) + 1);
+    this._renderHistory(null, range);
+    let result;
+    try {
+      result = await this._hass.callWS({ type: `${DOMAIN}/daily_costs`, device_id: this._entities.device, days: range });
+    } catch (err) {
+      console.warn("tarif_electricite_fr: daily costs unavailable", err);
+      result = { error: true, days: [] };
+    }
+    // An answer for a range left meanwhile is dropped
+    if (request === this._request) this._renderHistory(result, range);
+  }
+
+  _renderHistory(result, range) {
+    const t = (k, v) => escapeHtml(translate(this._hass, k, v));
+    const message = !result ? "loading" : result.error ? "history_error" : !result.days.length ? "no_history" : null;
+    this.shadowRoot.querySelector("dialog").innerHTML = `
+      <div class="history">
+        <div class="history-head">
+          <span class="title">${t("history")}</span>
+          <button type="button" class="icon" data-close aria-label="${t("close")}">✕</button>
+        </div>
+        <div class="ranges">${[30, 90, 365].map((n) => `
+          <button type="button" data-range="${n}" aria-pressed="${n === range}">${n === 365 ? t("range_365") : t("range", { count: n })}</button>`).join("")}
+        </div>
+        ${message ? `<p class="muted">${t(message)}</p>` : this._graph(result.days)}
+        <div class="readout" aria-live="polite"></div>
+      </div>`;
+    if (!message) this._showPoint(result.days.length - 1);
+  }
+
+  // One point per day: its height is the cost of the day, its colour the day's
+  _graph(days) {
+    const lang = userLanguage(this._hass);
+    // Drawn at the size it is shown, so the text keeps its size on a phone
+    const W = Math.max(280, (this.shadowRoot.querySelector("dialog").clientWidth || 672) - 32);
+    const H = W < 480 ? 240 : 300, left = 52, right = 14, top = 14, bottom = 30;
+    const DAY = 86400000;
+    const noon = (iso) => new Date(`${iso}T12:00:00`);
+    const first = noon(days[0].date).getTime();
+    // Rounded: a day is 23 or 25 hours long at a clock change
+    const index = (d) => Math.round((noon(d.date).getTime() - first) / DAY);
+    const span = Math.max(1, index(days[days.length - 1]));
+    const highest = Math.max(...days.map((d) => d.cost), 0.01);
+    // A round step giving at most five lines
+    const unit = 10 ** Math.floor(Math.log10(highest / 4));
+    const step = [1, 2, 2.5, 5, 10].map((n) => n * unit).find((n) => highest / n <= 5);
+    const max = Math.ceil(highest / step) * step;
+    const x = (d) => left + ((W - left - right) * index(d)) / span;
+    const y = (value) => H - bottom - ((H - top - bottom) * Math.max(0, value)) / max;
+    const points = (this._points = days.map((d) => ({ ...d, x: x(d), y: y(d.cost) })));
+    const euros = (value) => value.toLocaleString(lang, { style: "currency", currency: "EUR", maximumFractionDigits: step < 1 ? 2 : step % 1 ? 1 : 0, minimumFractionDigits: 0 });
+    let grid = "";
+    for (let n = 0; n * step <= max * 1.001; n++) {
+      grid += `<line class="gridline" x1="${left}" x2="${W - right}" y1="${y(n * step)}" y2="${y(n * step)}"/><text x="${left - 8}" y="${y(n * step) + 4}" text-anchor="end">${escapeHtml(euros(n * step))}</text>`;
+    }
+    const ticks = Math.min(W < 480 ? 2 : 4, span);
+    for (let n = 0; n <= ticks; n++) {
+      const at = Math.round((span * n) / ticks);
+      const label = new Date(first + at * DAY).toLocaleDateString(lang, span > 100 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
+      const anchor = n === 0 ? "start" : n === ticks ? "end" : "middle";
+      grid += `<text x="${left + ((W - left - right) * at) / span}" y="${H - 8}" text-anchor="${anchor}">${escapeHtml(label)}</text>`;
+    }
+    // The line breaks where days are missing
+    const line = points.map((p, i) => `${i && index(p) - index(points[i - 1]) === 1 ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("");
+    const radius = Math.min(6, Math.max(2, (0.3 * (W - left - right)) / span));
+    const tempo = days.some((d) => d.colour);
+    const dots = points.map((p) => `<circle class="point ${COLOURS.includes(p.colour) ? p.colour : tempo ? "unknown" : ""} ${p.running ? "running" : ""}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}"/>`).join("");
+    return `
+      <svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(translate(this._hass, "history"))}">
+        ${grid}<path class="curve" d="${line}"/>${dots}<circle class="picked" r="${radius + 4}"/>
+      </svg>`;
+  }
+
+  // The date, cost and colour of one point, under the graph
+  _showPoint(i) {
+    const p = this._points?.[i];
+    const readout = this.shadowRoot.querySelector(".readout");
+    const ring = this.shadowRoot.querySelector(".picked");
+    if (!p || !readout || !ring) return;
+    ring.setAttribute("cx", p.x);
+    ring.setAttribute("cy", p.y);
+    const day = new Date(`${p.date}T12:00:00`).toLocaleDateString(userLanguage(this._hass), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const t = (k) => escapeHtml(translate(this._hass, k));
+    readout.innerHTML = `<span>${escapeHtml(day)}</span>${COLOURS.includes(p.colour) ? `<span class="badge ${p.colour}">${t(p.colour)}</span>` : ""}<strong>${escapeHtml(this._money(p.cost))}</strong>${p.running ? `<span class="tag">${t("running")}</span>` : ""}`;
+  }
+
+  // Once: the dialog stays out of what _render replaces
+  _build() {
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="card"></div><dialog></dialog>`;
+    this.shadowRoot.getElementById("card").addEventListener("click", (ev) => {
+      if (ev.target.closest(".cost")) this._openHistory();
+    });
+    const dialog = this.shadowRoot.querySelector("dialog");
+    dialog.addEventListener("click", (ev) => {
+      const button = ev.target.closest("button");
+      // A click on the dialog itself, outside its content, is on the backdrop
+      if (ev.target === dialog || button?.dataset.close !== undefined) dialog.close();
+      else if (button?.dataset.range) this._openHistory(Number(button.dataset.range));
+    });
+    // Mouse or finger: the nearest day
+    const pick = (ev) => {
+      const svg = ev.target.closest?.("svg.graph");
+      if (!svg || !this._points?.length) return;
+      const box = svg.getBoundingClientRect();
+      const at = ((ev.clientX - box.left) / box.width) * svg.viewBox.baseVal.width;
+      let best = 0;
+      this._points.forEach((p, i) => { if (Math.abs(p.x - at) < Math.abs(this._points[best].x - at)) best = i; });
+      this._showPoint(best);
+    };
+    dialog.addEventListener("pointermove", pick);
+    dialog.addEventListener("pointerdown", pick);
   }
 
   _renderBase() {
@@ -248,7 +388,7 @@ class TarifElectriciteCard extends HTMLElement {
 
   _render() {
     if (!this._config || !this._hass) return;
-    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    if (!this.shadowRoot) this._build();
     this._entities = findEntities(this._hass, this._config.device_id);
     const keys = this._entities.byKey;
     const deviceName = this._hass.devices?.[this._entities.device]?.name_by_user || this._hass.devices?.[this._entities.device]?.name;
@@ -268,11 +408,10 @@ class TarifElectriciteCard extends HTMLElement {
           ${body}
           ${cost}
         </div>
-      </ha-card>
-      <style>${STYLE}</style>`;
+      </ha-card>`;
     if (html !== this._lastHtml) {
       this._lastHtml = html;
-      this.shadowRoot.innerHTML = html;
+      this.shadowRoot.getElementById("card").innerHTML = html;
     }
   }
 }
@@ -342,12 +481,56 @@ const STYLE = `
   .line ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   .muted { color: var(--secondary-text-color); }
   .costs {
-    display: flex; gap: 8px 24px; flex-wrap: wrap; padding-top: 10px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; padding-top: 12px;
     border-top: 1px solid var(--divider-color, rgba(127,127,127,.3));
   }
-  .cost { display: flex; align-items: baseline; gap: 8px; }
-  .cost-label { color: var(--secondary-text-color); font-size: 0.9em; }
-  .cost-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--tarif-active); outline-offset: 2px; }
+  .cost {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+    padding: 8px 4px; border-radius: 10px; border: 1px solid transparent;
+    background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color);
+  }
+  .cost-label { font-size: 0.8em; opacity: .85; }
+  .cost-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cost.bleu { background: var(--tarif-bleu); color: #fff; }
+  .cost.blanc { background: var(--tarif-blanc); color: #18181b; border-color: #a1a1aa; }
+  .cost.rouge { background: var(--tarif-rouge); color: #fff; }
+  dialog {
+    box-sizing: border-box; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 48px); padding: 0;
+    border: none; border-radius: 16px; overflow: hidden;
+    background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  .history { display: flex; flex-direction: column; gap: 12px; padding: 16px; box-sizing: border-box; max-height: calc(100vh - 48px); }
+  .history p { margin: 24px 0; text-align: center; }
+  .history-head { display: flex; align-items: center; justify-content: space-between; }
+  .icon {
+    width: 40px; height: 40px; border: none; border-radius: 50%; background: none;
+    color: inherit; font-size: 1.2em; line-height: 1;
+  }
+  .icon:hover { background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+  .ranges { display: flex; gap: 8px; }
+  .ranges button {
+    padding: 6px 12px; border-radius: 16px; background: none; color: inherit;
+    border: 1px solid var(--divider-color, #888);
+  }
+  .ranges button[aria-pressed="true"] {
+    border-color: var(--tarif-active); background: color-mix(in srgb, var(--tarif-active) 16%, transparent);
+  }
+  .graph { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  .graph text { font-size: 13px; fill: var(--secondary-text-color); }
+  .gridline { stroke: var(--divider-color, rgba(127,127,127,.3)); stroke-width: 1; }
+  .curve { fill: none; stroke: var(--secondary-text-color); stroke-width: 1.5; opacity: .5; }
+  .point { fill: var(--tarif-active); }
+  .point.bleu { fill: var(--tarif-bleu); }
+  .point.blanc { fill: var(--tarif-blanc); stroke: #71717a; stroke-width: 1.5; }
+  .point.rouge { fill: var(--tarif-rouge); }
+  .point.unknown { fill: var(--secondary-text-color); }
+  .point.running { opacity: .6; }
+  .picked { fill: none; stroke: var(--primary-text-color); stroke-width: 2; pointer-events: none; }
+  .readout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; }
+  .readout strong { font-size: 1.2em; font-variant-numeric: tabular-nums; }
 `;
 
 if (!customElements.get(CARD_TYPE)) customElements.define(CARD_TYPE, TarifElectriciteCard);

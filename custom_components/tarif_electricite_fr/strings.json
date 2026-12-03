@@ -164,6 +164,9 @@
       },
       "cost_yesterday": {
         "name": "Cost, yesterday"
+      },
+      "cost_2_days_ago": {
+        "name": "Cost, the day before yesterday"
       }
     }
   }

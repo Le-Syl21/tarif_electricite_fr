@@ -12,6 +12,7 @@ from .const import CONF_ENERGY_FIXED_COST, OBJECT_IDS
 from .coordinator import TarifConfigEntry, TarifCoordinator
 from .energy import async_remove_fixed_cost
 from .frontend_cards import async_setup_frontend, async_unload_frontend
+from .history import async_setup_history
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> boo
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_setup_history(hass)
     await async_setup_frontend(hass)
     return True
 

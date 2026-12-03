@@ -198,7 +198,7 @@ class TarifCostSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
     """What a period cost: the energy dashboard's cost, plus the subscription pro rata.
 
     The period is a sliding ``window``, or a calendar ``day`` (0 today so far,
-    -1 yesterday; see `day_bounds`).
+    -1 yesterday...; see `day_bounds`). A Tempo day carries its colour.
 
     Unknown while no grid connection of the energy dashboard is priced by this
     entry, or while the recorder has no cost statistics for the window yet.
@@ -264,4 +264,6 @@ class TarifCostSensor(CoordinatorEntity[TarifCoordinator], SensorEntity):
                 self._attr_extra_state_attributes["until"] = dt_util.as_local(end).isoformat(
                     timespec="minutes"
                 )
+            if self._day is not None and self.coordinator.option == OPTION_TEMPO:
+                self._attr_extra_state_attributes["colour"] = _colour(self.coordinator, self._day)
         self.async_write_ha_state()

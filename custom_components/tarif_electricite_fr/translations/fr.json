@@ -164,6 +164,9 @@
       },
       "cost_yesterday": {
         "name": "Coût de la veille"
+      },
+      "cost_2_days_ago": {
+        "name": "Coût de l'avant-veille"
       }
     }
   }

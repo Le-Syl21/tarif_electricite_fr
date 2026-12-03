@@ -1,7 +1,7 @@
 """Config flow and entities in a running Home Assistant, network mocked."""
 
-from datetime import datetime
-from unittest.mock import patch
+from datetime import date, datetime
+from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -438,6 +438,7 @@ async def test_cost_sensors_add_the_subscription_pro_rata(
         ("sensor.cout_30_jours", 30),
         ("sensor.cout_du_jour", 0.5),
         ("sensor.cout_de_la_veille", 1),
+        ("sensor.cout_de_l_avant_veille", 1),
     ]:
         state = hass.states.get(entity_id)
         assert float(state.state) == round(1.5 + day * days, 2), entity_id
@@ -447,6 +448,7 @@ async def test_cost_sensors_add_the_subscription_pro_rata(
     assert sorted(w.total_seconds() for w in windows) == [
         3600,
         12 * 3600,
+        86400,
         86400,
         86400,
         7 * 86400,
@@ -463,6 +465,74 @@ async def test_cost_sensors_unknown_without_energy_dashboard(
     freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
     await _setup(hass, {"option": "base", "power": 18})
     assert hass.states.get("sensor.cout_30_jours").state == "unknown"
+
+
+async def _daily_costs(client, device_id: str, **extra) -> dict:
+    await client.send_json_auto_id(
+        {"type": "tarif_electricite_fr/daily_costs", "device_id": device_id, **extra}
+    )
+    return await client.receive_json()
+
+
+async def test_daily_costs(
+    hass: HomeAssistant, network, energy, hass_ws_client, freezer: FrozenDateTimeFactory
+) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    client = await hass_ws_client(hass)  # before the clock moves: its token would not be valid
+    # 05:00 on 3 December: the Tempo day running is still the 2nd
+    freezer.move_to(datetime(2026, 12, 3, 5, tzinfo=PARIS))
+    hass.data["energy"] = {"cost_sensors": {"sensor.meter": "sensor.meter_cost"}}
+    energy.data["energy_sources"] = [_cost_grid()]
+    entry = await _setup(hass, {"option": "tempo", "power": 9})
+    entry.runtime_data.data.colours[date(2026, 12, 1)] = "blanc"
+    entry.runtime_data.data.colours[date(2026, 12, 2)] = "rouge"
+    device_id = er.async_get(hass).async_get("sensor.prix_kwh_actuel").device_id
+
+    def rows(_hass, start, end, ids, period, units, types):
+        assert (ids, period, types) == ({"sensor.meter_cost"}, "hour", {"change"})
+        at = lambda d, h: datetime(2026, 12, d, h, tzinfo=PARIS).timestamp()
+        return {
+            "sensor.meter_cost": [
+                {"start": at(1, 6), "change": 1.0},
+                {"start": at(1, 23), "change": None},
+                {"start": at(2, 5), "change": 2.0},  # still the day of the 1st
+            ]
+        }
+
+    async def energy_cost(*_args):
+        return 4.0
+
+    hass.config.components.add("recorder")
+    path = "custom_components.tarif_electricite_fr"
+    instance = Mock(async_add_executor_job=AsyncMock(side_effect=lambda f, *a: f(*a)))
+    with (
+        patch(f"{path}.history.async_energy_cost", energy_cost),
+        patch("homeassistant.components.recorder.get_instance", return_value=instance),
+        patch(
+            "homeassistant.components.recorder.statistics.statistics_during_period",
+            side_effect=rows,
+        ),
+    ):
+        answer = await _daily_costs(client, device_id)
+    hass.config.components.remove("recorder")
+    share = entry.runtime_data.data.tariff.subscription_monthly * 12 / 365
+    result = answer["result"]
+    assert [(d["date"], d["colour"], d["running"]) for d in result["days"]] == [
+        ("2026-12-01", "blanc", False),
+        ("2026-12-02", "rouge", True),
+    ]
+    assert result["days"][0]["cost"] == pytest.approx(3 + share, abs=0.01)
+    assert result["days"][1]["cost"] == pytest.approx(4 + share * 23 / 24, abs=0.01)
+
+
+async def test_daily_costs_errors(hass: HomeAssistant, network, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)
+    await _setup(hass, {"option": "base", "power": 18})
+    answer = await _daily_costs(client, "nope")
+    assert answer["error"]["code"] == "not_found"
+    answer = await _daily_costs(client, "nope", days=0)
+    assert answer["error"]["code"] == "invalid_format"
 
 
 async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:

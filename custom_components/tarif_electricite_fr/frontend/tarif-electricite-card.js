@@ -45,6 +45,7 @@ const STRINGS = {
     range: "{count} days",
     range_365: "1 year",
     running: "so far",
+    average: "Average {amount}",
     loading: "Loading…",
     no_history: "No cost recorded over this period",
     history_error: "The history could not be loaded. Reload the page, or restart Home Assistant after an update.",
@@ -80,6 +81,7 @@ const STRINGS = {
     range: "{count} jours",
     range_365: "1 an",
     running: "en cours",
+    average: "Moyenne {amount}",
     loading: "Chargement…",
     no_history: "Aucun coût enregistré sur cette période",
     history_error: "L'historique n'a pas pu être chargé. Rechargez la page, ou redémarrez Home Assistant après une mise à jour.",
@@ -271,8 +273,34 @@ class TarifElectriciteCard extends HTMLElement {
     const dots = points.map((p) => `<circle class="point ${COLOURS.includes(p.colour) ? p.colour : tempo ? "unknown" : ""} ${p.running ? "running" : ""}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}"/>`).join("");
     return `
       <svg class="graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(translate(this._hass, "history"))}">
-        ${grid}<path class="curve" d="${line}"/>${dots}<circle class="picked" r="${radius + 4}"/>
+        ${grid}<path class="curve" d="${line}"/>${dots}${this._average(points, left, W - right, top, H - bottom, y)}<circle class="picked" r="${radius + 4}"/>
       </svg>`;
+  }
+
+  // Dashed line at the average cost of the whole days: the running one is left out
+  _average(points, left, right, top, bottom, y) {
+    const whole = points.filter((p) => !p.running);
+    if (!whole.length) return "";
+    const average = whole.reduce((sum, p) => sum + p.cost, 0) / whole.length;
+    const at = y(average);
+    const label = translate(this._hass, "average", { amount: this._money(average) });
+    // The label goes where it hides the least of the points and curve, the right end
+    // first; its width is an estimate, SVG only knows it once drawn
+    const width = label.length * 7.5, height = 18;
+    const marks = points.flatMap((p, i) => {
+      const next = points[i + 1] || p;
+      return [0, 0.2, 0.4, 0.6, 0.8].map((f) => [p.x + (next.x - p.x) * f, p.y + (next.y - p.y) * f]);
+    });
+    let best = null;
+    for (const boxTop of [at - height - 2, at + 3]) {
+      if (boxTop < top - 12 || boxTop + height > bottom) continue;
+      const near = marks.filter(([, my]) => my > boxTop - 4 && my < boxTop + height + 4);
+      for (let end = right; end - width >= left; end -= 6) {
+        const hidden = near.filter(([mx]) => mx > end - width - 6 && mx < end + 6).length;
+        if (!best || hidden < best.hidden) best = { hidden, end, boxTop };
+      }
+    }
+    return `<line class="average" x1="${left}" x2="${right}" y1="${at.toFixed(1)}" y2="${at.toFixed(1)}"/>${best ? `<text class="average-label" x="${best.end.toFixed(1)}" y="${(best.boxTop + 14).toFixed(1)}" text-anchor="end">${escapeHtml(label)}</text>` : ""}`;
   }
 
   // The date, cost and colour of one point, under the graph
@@ -528,6 +556,11 @@ const STYLE = `
   .point.rouge { fill: var(--tarif-rouge); }
   .point.unknown { fill: var(--secondary-text-color); }
   .point.running { opacity: .6; }
+  .average { stroke: var(--primary-text-color); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+  .graph .average-label {
+    fill: var(--primary-text-color); font-weight: 600; pointer-events: none;
+    paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-width: 5; stroke-linejoin: round;
+  }
   .picked { fill: none; stroke: var(--primary-text-color); stroke-width: 2; pointer-events: none; }
   .readout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; }
   .readout strong { font-size: 1.2em; font-variant-numeric: tabular-nums; }

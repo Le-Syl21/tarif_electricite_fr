@@ -84,7 +84,7 @@ async def fetch_recent(session: aiohttp.ClientSession, today: date) -> dict[date
 
 
 async def fetch_season(session: aiohttp.ClientSession, today: date) -> dict[date, str]:
-    """Every known colour of today's season (for yesterday and the day counts)."""
+    """Every known colour of the season ``today`` is in."""
     try:
         payload = await _get_json(
             session, RTE_TEMPO_URL.replace("tempoLight", "tempo"), {"season": season_of(today)}

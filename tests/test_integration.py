@@ -511,6 +511,23 @@ async def test_cost_sensors_unknown_without_energy_dashboard(
     assert hass.states.get("sensor.cout_30_jours").state == "unknown"
 
 
+async def test_colours_of_last_season(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    """The graph goes a year back: last season's colours are fetched as well."""
+    freezer.move_to(datetime(2026, 12, 2, 12, tzinfo=PARIS))
+    asked = []
+
+    async def fetch_season(_session, day):
+        asked.append(day)
+        return {day: "blanc"}
+
+    with patch("custom_components.tarif_electricite_fr.tempo.fetch_season", fetch_season):
+        entry = await _setup(hass, {"option": "tempo", "power": 9})
+    assert asked == [date(2026, 12, 2), date(2025, 12, 2)]
+    assert entry.runtime_data.data.colours[date(2025, 12, 2)] == "blanc"
+
+
 async def _daily_costs(client, device_id: str, **extra) -> dict:
     await client.send_json_auto_id(
         {"type": "tarif_electricite_fr/daily_costs", "device_id": device_id, **extra}

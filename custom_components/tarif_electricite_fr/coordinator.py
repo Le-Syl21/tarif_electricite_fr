@@ -169,10 +169,18 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
             if season := await tempo.fetch_season(self._session, today):
                 self._colours.update(season)
                 self._season_fetched = today
+                await self._update_last_season(today)
         if today + timedelta(days=1) not in self._colours or today not in self._colours:
             self._colours.update(await tempo.fetch_recent(self._session, today))
         oldest = today - _KEEP_COLOURS
         self._colours = {d: c for d, c in self._colours.items() if d >= oldest}
+
+    async def _update_last_season(self, today: date) -> None:
+        """The colours of a year back, for the card's graph; they never change."""
+        year_ago = today - timedelta(days=365)
+        days = (year_ago + timedelta(days=n) for n in range(365))
+        if any(d not in self._colours for d in days):
+            self._colours = {**await tempo.fetch_season(self._session, year_ago), **self._colours}
 
     async def _async_update_data(self) -> TarifData:
         now = dt_util.now()

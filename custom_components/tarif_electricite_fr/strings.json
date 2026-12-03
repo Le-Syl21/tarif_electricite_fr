@@ -14,16 +14,24 @@
         "data": {
           "power": "Subscribed power",
           "offpeak_hours": "Off-peak hours",
-          "offpeak_hours_summer": "Off-peak hours in summer (optional)"
+          "offpeak_hours_summer": "Off-peak hours in summer (optional)",
+          "offpeak_change_date": "Date of new off-peak hours (optional)",
+          "offpeak_hours_new": "New off-peak hours",
+          "offpeak_hours_new_summer": "New off-peak hours in summer (optional)"
         },
         "data_description": {
           "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30). If they change with the season, write the winter ones (1 November to 31 March) here.",
-          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year."
+          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year.",
+          "offpeak_change_date": "The day your meter moves to new off-peak hours, as announced by your supplier. The hours below replace the ones above from that day on.",
+          "offpeak_hours_new": "The hours from that date on; the winter ones if they change with the season.",
+          "offpeak_hours_new_summer": "Only if the new hours are different from 1 April to 31 October."
         }
       }
     },
     "error": {
-      "invalid_offpeak": "Write the hours as 22:00-06:00, several ranges separated by commas."
+      "invalid_offpeak": "Write the hours as 22:00-06:00, several ranges separated by commas.",
+      "missing_new_offpeak": "Write the new off-peak hours that start on this date.",
+      "missing_change_date": "Enter the date the new hours start, or empty the new hours."
     },
     "abort": {
       "already_configured": "This option and power are already set up."
@@ -35,16 +43,24 @@
         "title": "Settings",
         "data": {
           "offpeak_hours": "Off-peak hours",
-          "offpeak_hours_summer": "Off-peak hours in summer (optional)"
+          "offpeak_hours_summer": "Off-peak hours in summer (optional)",
+          "offpeak_change_date": "Date of new off-peak hours (optional)",
+          "offpeak_hours_new": "New off-peak hours",
+          "offpeak_hours_new_summer": "New off-peak hours in summer (optional)"
         },
         "data_description": {
           "offpeak_hours": "Off-peak hours as written on your bill or in your customer area, for example 22:00-06:00, 1h/7h30 & 13h/14h30, or HC (22H30-6H30). If they change with the season, write the winter ones (1 November to 31 March) here.",
-          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year."
+          "offpeak_hours_summer": "Only if your off-peak hours are different from 1 April to 31 October, as with the Enedis reform rolled out from December 2026: write them here, they replace the others in summer. Leave empty if your hours are the same all year.",
+          "offpeak_change_date": "The day your meter moves to new off-peak hours, as announced by your supplier. The hours below replace the ones above from that day on.",
+          "offpeak_hours_new": "The hours from that date on; the winter ones if they change with the season.",
+          "offpeak_hours_new_summer": "Only if the new hours are different from 1 April to 31 October."
         }
       }
     },
     "error": {
-      "invalid_offpeak": "Write the hours as 22:00-06:00, several ranges separated by commas."
+      "invalid_offpeak": "Write the hours as 22:00-06:00, several ranges separated by commas.",
+      "missing_new_offpeak": "Write the new off-peak hours that start on this date.",
+      "missing_change_date": "Enter the date the new hours start, or empty the new hours."
     }
   },
   "selector": {

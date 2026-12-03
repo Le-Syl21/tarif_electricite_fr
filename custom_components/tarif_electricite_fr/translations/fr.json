@@ -14,16 +14,24 @@
         "data": {
           "power": "Puissance souscrite",
           "offpeak_hours": "Heures creuses",
-          "offpeak_hours_summer": "Heures creuses d'été (facultatif)"
+          "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
+          "offpeak_change_date": "Date des nouvelles heures creuses (facultatif)",
+          "offpeak_hours_new": "Nouvelles heures creuses",
+          "offpeak_hours_new_summer": "Nouvelles heures creuses d'été (facultatif)"
         },
         "data_description": {
           "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30). Si elles changent avec la saison, indiquez ici celles d'hiver (du 1er novembre au 31 mars).",
-          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année."
+          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année.",
+          "offpeak_change_date": "Le jour où votre compteur passe à de nouvelles heures creuses, annoncé par votre fournisseur. À partir de ce jour, les heures ci-dessous remplacent celles ci-dessus.",
+          "offpeak_hours_new": "Les heures à partir de cette date ; celles d'hiver si elles changent avec la saison.",
+          "offpeak_hours_new_summer": "Seulement si les nouvelles heures sont différentes du 1er avril au 31 octobre."
         }
       }
     },
     "error": {
-      "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules."
+      "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules.",
+      "missing_new_offpeak": "Indiquez les nouvelles heures creuses qui commencent à cette date.",
+      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les."
     },
     "abort": {
       "already_configured": "Cette option et cette puissance sont déjà configurées."
@@ -35,16 +43,24 @@
         "title": "Réglages",
         "data": {
           "offpeak_hours": "Heures creuses",
-          "offpeak_hours_summer": "Heures creuses d'été (facultatif)"
+          "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
+          "offpeak_change_date": "Date des nouvelles heures creuses (facultatif)",
+          "offpeak_hours_new": "Nouvelles heures creuses",
+          "offpeak_hours_new_summer": "Nouvelles heures creuses d'été (facultatif)"
         },
         "data_description": {
           "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30). Si elles changent avec la saison, indiquez ici celles d'hiver (du 1er novembre au 31 mars).",
-          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année."
+          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année.",
+          "offpeak_change_date": "Le jour où votre compteur passe à de nouvelles heures creuses, annoncé par votre fournisseur. À partir de ce jour, les heures ci-dessous remplacent celles ci-dessus.",
+          "offpeak_hours_new": "Les heures à partir de cette date ; celles d'hiver si elles changent avec la saison.",
+          "offpeak_hours_new_summer": "Seulement si les nouvelles heures sont différentes du 1er avril au 31 octobre."
         }
       }
     },
     "error": {
-      "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules."
+      "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules.",
+      "missing_new_offpeak": "Indiquez les nouvelles heures creuses qui commencent à cette date.",
+      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les."
     }
   },
   "selector": {

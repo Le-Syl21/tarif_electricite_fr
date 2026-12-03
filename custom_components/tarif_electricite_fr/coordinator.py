@@ -18,6 +18,9 @@ from homeassistant.util import dt as dt_util
 from . import tempo
 from .const import (
     CONF_OFFPEAK,
+    CONF_OFFPEAK_CHANGE,
+    CONF_OFFPEAK_NEW,
+    CONF_OFFPEAK_NEW_SUMMER,
     CONF_OFFPEAK_SUMMER,
     CONF_OPTION,
     CONF_POWER,
@@ -72,12 +75,17 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         self._unsub_tick = None
 
     def offpeak_on(self, day: date) -> list[tuple[time, time]]:
-        """The customer's off-peak ranges on ``day`` (HP/HC), with the season."""
+        """The customer's off-peak ranges on ``day`` (HP/HC): new hours, then season."""
         options = self.config_entry.options
-        summer = options.get(CONF_OFFPEAK_SUMMER)
+        change = options.get(CONF_OFFPEAK_CHANGE)
+        if change and day >= date.fromisoformat(change):
+            winter, summer = options[CONF_OFFPEAK_NEW], options.get(CONF_OFFPEAK_NEW_SUMMER)
+        else:
+            winter = options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
+            summer = options.get(CONF_OFFPEAK_SUMMER)
         return seasonal_offpeak(
             day,
-            parse_offpeak(options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)),
+            parse_offpeak(winter),
             parse_offpeak(summer) if summer else None,
         )
 

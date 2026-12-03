@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -14,6 +15,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    DateSelector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -22,6 +24,9 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_OFFPEAK,
+    CONF_OFFPEAK_CHANGE,
+    CONF_OFFPEAK_NEW,
+    CONF_OFFPEAK_NEW_SUMMER,
     CONF_OFFPEAK_SUMMER,
     CONF_OPTION,
     CONF_POWER,
@@ -44,30 +49,51 @@ def _offpeak_error(value: str) -> str | None:
     return None
 
 
+_OPTIONAL_HOURS = (CONF_OFFPEAK_SUMMER, CONF_OFFPEAK_NEW, CONF_OFFPEAK_NEW_SUMMER)
+
+
 def _offpeak_errors(user_input: dict[str, Any]) -> dict[str, str]:
-    """Errors of the off-peak fields; the summer one may be left empty."""
+    """Errors of the off-peak fields; only the first one is required.
+
+    A change date and the new hours go together, or both are left empty.
+    """
     errors = {}
     if error := _offpeak_error(user_input.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)):
         errors[CONF_OFFPEAK] = error
-    summer = user_input.get(CONF_OFFPEAK_SUMMER, "").strip()
-    if summer and (error := _offpeak_error(summer)):
-        errors[CONF_OFFPEAK_SUMMER] = error
+    filled = {key: user_input.get(key, "").strip() for key in _OPTIONAL_HOURS}
+    for key, value in filled.items():
+        if value and (error := _offpeak_error(value)):
+            errors[key] = error
+    change = user_input.get(CONF_OFFPEAK_CHANGE)
+    if change and not filled[CONF_OFFPEAK_NEW]:
+        errors.setdefault(CONF_OFFPEAK_NEW, "missing_new_offpeak")
+    if not change and (filled[CONF_OFFPEAK_NEW] or filled[CONF_OFFPEAK_NEW_SUMMER]):
+        errors[CONF_OFFPEAK_CHANGE] = "missing_change_date"
     return errors
 
 
 def _offpeak_options(user_input: dict[str, Any]) -> dict[str, str]:
     options = {CONF_OFFPEAK: user_input.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)}
-    if summer := user_input.get(CONF_OFFPEAK_SUMMER, "").strip():
-        options[CONF_OFFPEAK_SUMMER] = summer
+    for key in (*_OPTIONAL_HOURS, CONF_OFFPEAK_CHANGE):
+        if value := (user_input.get(key) or "").strip():
+            options[key] = value
     return options
 
 
-def _offpeak_schema(offpeak: str, summer: str | None) -> dict[Any, Any]:
-    # The summer hours are a suggested value, not a default, so that the
-    # field can be emptied again.
+def _offpeak_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
+    # The optional ones are suggested values, not defaults, so that the fields
+    # can be emptied again.
+    def optional(key: str) -> vol.Optional:
+        return vol.Optional(key, description={"suggested_value": current.get(key)})
+
     return {
-        vol.Required(CONF_OFFPEAK, default=offpeak): TextSelector(),
-        vol.Optional(CONF_OFFPEAK_SUMMER, description={"suggested_value": summer}): TextSelector(),
+        vol.Required(
+            CONF_OFFPEAK, default=current.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
+        ): TextSelector(),
+        optional(CONF_OFFPEAK_SUMMER): TextSelector(),
+        optional(CONF_OFFPEAK_CHANGE): DateSelector(),
+        optional(CONF_OFFPEAK_NEW): TextSelector(),
+        optional(CONF_OFFPEAK_NEW_SUMMER): TextSelector(),
     }
 
 
@@ -124,7 +150,7 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         }
         if self._option == OPTION_HPHC:
-            schema |= _offpeak_schema(DEFAULT_OFFPEAK, None)
+            schema |= _offpeak_schema(user_input or {})
         return self.async_show_form(step_id="power", data_schema=vol.Schema(schema), errors=errors)
 
     @staticmethod
@@ -148,8 +174,6 @@ class TarifOptionsFlow(OptionsFlow):
             errors = _offpeak_errors(user_input)
             if not errors:
                 return self.async_create_entry(data=_offpeak_options(user_input))
-        options = self.config_entry.options
-        schema = _offpeak_schema(
-            options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK), options.get(CONF_OFFPEAK_SUMMER)
-        )
+        # after an error, what was typed
+        schema = _offpeak_schema(user_input or self.config_entry.options)
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema), errors=errors)

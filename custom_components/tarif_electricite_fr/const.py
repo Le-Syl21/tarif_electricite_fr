@@ -12,6 +12,10 @@ CONF_OFFPEAK: Final = "offpeak_hours"
 # (Enedis reform, phase 2 from 1 December 2026); CONF_OFFPEAK then holds the
 # winter ones.
 CONF_OFFPEAK_SUMMER: Final = "offpeak_hours_summer"
+# Optional: the day the meter moves to new hours, and those hours.
+CONF_OFFPEAK_CHANGE: Final = "offpeak_change_date"
+CONF_OFFPEAK_NEW: Final = "offpeak_hours_new"
+CONF_OFFPEAK_NEW_SUMMER: Final = "offpeak_hours_new_summer"
 # Option of 1.2, removed in 1.3: only read to clean up after it
 CONF_ENERGY_FIXED_COST: Final = "energy_fixed_cost"
 

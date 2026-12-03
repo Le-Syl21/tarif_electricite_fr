@@ -379,6 +379,50 @@ async def test_offpeak_binary_follows_the_season(
     assert offpeak.attributes["next_change"] == "2027-07-15T14:00:00+02:00"
 
 
+NEW_HOURS = {
+    "offpeak_hours": "22:00-06:00",
+    "offpeak_change_date": "2027-07-15",
+    "offpeak_hours_new": "HC (1H00-7H00;13H00-15H00)",
+    "offpeak_hours_new_summer": "HC (2H00-7H00;11H00-14H00)",
+}
+
+
+async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
+    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    for missing, error in (
+        ("offpeak_hours_new", {"offpeak_hours_new": "missing_new_offpeak"}),
+        ("offpeak_change_date", {"offpeak_change_date": "missing_change_date"}),
+    ):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {k: v for k, v in NEW_HOURS.items() if k != missing}
+        )
+        assert result["errors"] == error
+    result = await hass.config_entries.options.async_configure(result["flow_id"], NEW_HOURS)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == NEW_HOURS
+
+
+@pytest.mark.parametrize(
+    ("now", "state", "change"),
+    [
+        # the evening before: old hours, cut at midnight (the new ones start at 02:00)
+        (datetime(2027, 7, 14, 23, 0, tzinfo=PARIS), "on", "2027-07-15T00:00:00+02:00"),
+        (datetime(2027, 7, 14, 12, 0, tzinfo=PARIS), "off", "2027-07-14T22:00:00+02:00"),
+        (datetime(2027, 7, 15, 12, 0, tzinfo=PARIS), "on", "2027-07-15T14:00:00+02:00"),
+        (datetime(2027, 11, 2, 14, 0, tzinfo=PARIS), "on", "2027-11-02T15:00:00+01:00"),
+    ],
+)
+async def test_offpeak_binary_moves_to_the_new_hours(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory, now, state, change
+) -> None:
+    freezer.move_to(now)
+    await _setup(hass, {"option": "hphc", "power": 6}, NEW_HOURS)
+    offpeak = hass.states.get("binary_sensor.heures_creuses")
+    assert (offpeak.state, offpeak.attributes["next_change"]) == (state, change)
+
+
 def _cost_grid(**flow) -> dict:
     return {**_grid("sensor.prix_kwh_actuel"), **flow}
 

@@ -347,6 +347,7 @@ async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()  # the entry reloads
     assert entry.options == {
         "offpeak_hours": "HC (1H00-7H00;13H00-15H00)",
         "offpeak_hours_summer": "HC (2H00-7H00;11H00-14H00)",
@@ -356,6 +357,7 @@ async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"offpeak_hours": "22:00-06:00"}
     )
+    await hass.async_block_till_done()
     assert entry.options == {"offpeak_hours": "22:00-06:00"}
 
 

@@ -1,4 +1,6 @@
-# Home Assistant itself plus the pytest fixtures custom components need; pinned
-# so CI and local runs test against the same Home Assistant.
-pytest-homeassistant-custom-component==0.13.375
+# Minimal dependencies to run the pytest suite; the HA test plugin provides its
+# in-process Home Assistant test harness (no HA server is started for pytest).
+# Minimum version; newer releases can track newer Home Assistant releases.
+pytest-homeassistant-custom-component>=0.13.375
+# Keep aligned with the integration manifest.
 pdfplumber==0.11.10

@@ -2,5 +2,5 @@
 # in-process Home Assistant test harness (no HA server is started for pytest).
 # Minimum version; newer releases can track newer Home Assistant releases.
 pytest-homeassistant-custom-component>=0.13.375
-# Keep aligned with the integration manifest.
+# Pinned: 0.11.11 needs Pillow 13, incompatible with current Home Assistant.
 pdfplumber==0.11.10

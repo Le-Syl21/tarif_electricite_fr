@@ -1,3 +1,17 @@
 # Home Assistant development environment: runtime dependencies plus test tools.
 homeassistant>=2026.10.4
+# Dependencies for integrations Home Assistant always bootstraps in demo mode:
+# the critical frontend and USB discovery.
+home-assistant-frontend>=20260930.5
+aiousbwatcher>=1.1.2
+serialx>=1.11.0
+# Dependencies reported by Home Assistant's default/bootstrap integrations.
+rf-protocols>=4.3.0
+ha-ffmpeg>=3.2.2
+infrared-protocols>=10.1.0
+hassil>=3.12.1
+PyTurboJPEG>=1.8.3,<2.0.0
+gazetteer-matcher>=1.1.0
+mutagen>=1.48.1
+pymicro-vad>=1.0.1
 -r requirements_test.txt

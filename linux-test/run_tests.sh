@@ -4,9 +4,9 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/.." && pwd)"
 engine="${CONTAINER_ENGINE:-podman}"
-image="${LINUX_TEST_IMAGE:-tarif-electricite-fr-pytest}"
+image="${LINUX_IMAGE:-tarif-electricite-fr-ha-test}"
 
-bash "$script_dir/build.sh" tests
+bash "$script_dir/build.sh"
 
 volume_suffix=""
 if [[ -e /sys/fs/selinux ]]; then

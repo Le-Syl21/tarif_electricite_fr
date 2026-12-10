@@ -3,15 +3,16 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/.." && pwd)"
+engine="${CONTAINER_ENGINE:-podman}"
 image="${LINUX_IMAGE:-tarif-electricite-fr-ha-test}"
-port="${LINUX_DEV_PORT:-9123}"
+port="${LINUX_DEV_PORT:-9124}"
 
 if [[ ! "$port" =~ ^[0-9]+$ ]] || ((port < 1 || port > 65535)); then
     echo "LINUX_DEV_PORT must be a port number between 1 and 65535." >&2
     exit 1
 fi
 
-bash "$script_dir/build.sh" dev
+bash "$script_dir/build.sh"
 
 volume_suffix=""
 if [[ -e /sys/fs/selinux ]]; then

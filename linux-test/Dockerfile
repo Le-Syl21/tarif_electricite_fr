@@ -6,9 +6,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --shell /bin/bash vscode
-ARG REQUIREMENTS_FILE=requirements_dev.txt
 COPY requirements_dev.txt requirements_test.txt /tmp/requirements/
-RUN python -m pip install --no-cache-dir -r "/tmp/requirements/${REQUIREMENTS_FILE}" \
+RUN python -m pip install --no-cache-dir -r /tmp/requirements/requirements_dev.txt \
     && rm -rf /tmp/requirements
 
 USER vscode

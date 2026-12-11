@@ -2,7 +2,9 @@
 homeassistant>=2026.10.4
 # Dependencies for integrations Home Assistant always bootstraps in demo mode:
 # the critical frontend and USB discovery.
-home-assistant-frontend>=20260930.5
+# Keep the frontend aligned with Home Assistant 2026.10.4; newer frontend
+# schemas can send API values that this Core release rejects.
+home-assistant-frontend==20260930.5
 aiousbwatcher>=1.1.2
 serialx>=1.11.0
 # Dependencies reported by Home Assistant's default/bootstrap integrations.
@@ -14,4 +16,5 @@ PyTurboJPEG>=1.8.3,<2.0.0
 gazetteer-matcher>=1.1.0
 mutagen>=1.48.1
 pymicro-vad>=1.0.1
+pyspeex-noise>=1.0.2
 -r requirements_test.txt

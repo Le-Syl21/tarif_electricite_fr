@@ -20,9 +20,24 @@ elif [[ "$(sed -E '/^[[:space:]]*(#.*)?$/d' "$config_dir/configuration.yaml")" =
     write_minimal_config
 fi
 
-# Expose this checkout as a custom integration without copying it into the
-# Home Assistant config directory. Changes to Python files take effect after
-# restarting Home Assistant.
-export PYTHONPATH="$repo_root/custom_components${PYTHONPATH:+:$PYTHONPATH}"
+# Seed a default Base 6 kVA entry if the YAML file has no Tarif configuration.
+if ! grep -q '^tarif_electricite_fr:' "$config_dir/configuration.yaml"; then
+    cat >>"$config_dir/configuration.yaml" <<'YAML'
+
+# Demo default: Tarif Bleu Base, 6 kVA.
+tarif_electricite_fr:
+  option: base
+  power: 6
+YAML
+fi
+
+# Drop the demo-only cleanup integration from configurations created by older
+# versions of this script. Leave all other persistent YAML settings untouched.
+if grep -q '^tarif_demo_cleanup:[[:space:]]*$' "$config_dir/configuration.yaml"; then
+    sed -i '/^tarif_demo_cleanup:[[:space:]]*$/d' "$config_dir/configuration.yaml"
+fi
+
+# Home Assistant discovers the custom integration from this checkout.
+export PYTHONPATH="$repo_root${PYTHONPATH:+:$PYTHONPATH}"
 
 exec hass --config "$config_dir" --debug

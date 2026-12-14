@@ -1,4 +1,4 @@
-# Home Assistant development environment: runtime dependencies plus test tools.
+# Home Assistant demo environment: runtime dependencies plus test tools.
 homeassistant>=2026.10.4
 # Dependencies for integrations Home Assistant always bootstraps in demo mode:
 # the critical frontend and USB discovery.

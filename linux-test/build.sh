@@ -22,7 +22,7 @@ fi
 echo "Building the shared Home Assistant/pytest image as $image..."
 build_context="$(mktemp -d)"
 trap 'rm -rf "$build_context"' EXIT
-cp "$script_dir/Dockerfile" "$repo_root/requirements_dev.txt" "$repo_root/requirements_test.txt" "$build_context/"
+cp "$script_dir/Dockerfile" "$script_dir/requirements_dev.txt" "$repo_root/requirements_test.txt" "$build_context/"
 
 "$engine" build \
     --file "$build_context/Dockerfile" \

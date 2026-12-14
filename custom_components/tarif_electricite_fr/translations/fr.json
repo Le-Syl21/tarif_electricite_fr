@@ -9,10 +9,65 @@
         }
       },
       "power": {
-        "title": "Puissance souscrite",
-        "description": "La puissance en kVA indiquée sur votre facture.",
+        "title": "Puissance et calcul des périodes",
+        "description": "Choisissez votre puissance souscrite et, pour HP/HC ou Tempo, la méthode de calcul de la période actuelle.",
         "data": {
           "power": "Puissance souscrite",
+          "period_source": "Calcul des périodes"
+        },
+        "data_description": {
+          "period_source": "L'écran suivant affichera uniquement les réglages correspondant à votre choix."
+        }
+      },
+      "entity": {
+        "title": "Entité HP/HC",
+        "description": "Sélectionnez l'entité qui indique la période actuelle.",
+        "data": {
+          "period_entity": "Entité HC/HP calculée"
+        },
+        "data_description": {
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+        }
+      },
+      "schedule": {
+        "title": "Calendrier des heures creuses",
+        "description": "Pour HP/HC, indiquez vos heures creuses. Tempo utilise l'horaire contractuel fixe : heures creuses de 22 h à 6 h.",
+        "data": {
+          "offpeak_hours": "Heures creuses",
+          "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
+          "offpeak_change_date": "Date des nouvelles heures creuses (facultatif)",
+          "offpeak_hours_new": "Nouvelles heures creuses",
+          "offpeak_hours_new_summer": "Nouvelles heures creuses d'été (facultatif)"
+        },
+        "data_description": {
+          "offpeak_hours": "Les heures creuses telles qu'écrites sur votre facture ou votre espace client, par exemple 22:00-06:00, 1h/7h30 & 13h/14h30, ou HC (22H30-6H30). Si elles changent avec la saison, indiquez ici celles d'hiver (du 1er novembre au 31 mars).",
+          "offpeak_hours_summer": "Seulement si vos heures creuses sont différentes du 1er avril au 31 octobre, comme avec la réforme d'Enedis déployée à partir de décembre 2026 : indiquez-les ici, elles remplacent les autres en été. Laissez vide si vos heures sont les mêmes toute l'année.",
+          "offpeak_change_date": "Le jour où votre compteur passe à de nouvelles heures creuses, annoncé par votre fournisseur. À partir de ce jour, les heures ci-dessous remplacent celles ci-dessus.",
+          "offpeak_hours_new": "Les heures à partir de cette date ; celles d'hiver si elles changent avec la saison.",
+          "offpeak_hours_new_summer": "Seulement si les nouvelles heures sont différentes du 1er avril au 31 octobre."
+        }
+      },
+      "reconfigure": {
+        "title": "Calcul des périodes",
+        "description": "Choisissez comment calculer la période actuelle. L'écran suivant affichera les réglages associés à votre choix.",
+        "data": {
+          "period_source": "Calcul des périodes"
+        }
+      },
+      "reconfigure_entity": {
+        "title": "Entité HP/HC",
+        "description": "Sélectionnez l'entité qui indique la période actuelle.",
+        "data": {
+          "period_entity": "Entité HC/HP calculée"
+        },
+        "data_description": {
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+        }
+      },
+      "reconfigure_schedule": {
+        "title": "Calendrier des heures creuses",
+        "description": "Pour HP/HC, configurez vos horaires d'heures creuses et leurs évolutions. Tempo conserve ses heures fixes de 22 h à 6 h.",
+        "data": {
           "offpeak_hours": "Heures creuses",
           "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
           "offpeak_change_date": "Date des nouvelles heures creuses (facultatif)",
@@ -31,16 +86,32 @@
     "error": {
       "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules.",
       "missing_new_offpeak": "Indiquez les nouvelles heures creuses qui commencent à cette date.",
-      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les."
+      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les.",
+      "required_period_entity": "Sélectionnez l’entité qui indique la période actuelle.",
+      "invalid_period_entity": "Choisissez un capteur binaire, un input_boolean ou un interrupteur externe, pas une entité de cette intégration."
     },
     "abort": {
-      "already_configured": "Cette option et cette puissance sont déjà configurées."
+      "already_configured": "Cette option et cette puissance sont déjà configurées.",
+      "invalid_import": "La configuration YAML contient une option ou une puissance souscrite non prise en charge.",
+      "reconfigure_successful": "Configuration mise à jour.",
+      "reconfigure_not_supported": "Cette option tarifaire n'a pas de source de période configurable."
     }
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Réglages",
+      "entity": {
+        "title": "Entité HP/HC",
+        "description": "Sélectionnez l'entité qui indique la période actuelle.",
+        "data": {
+          "period_entity": "Entité HC/HP calculée"
+        },
+        "data_description": {
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+        }
+      },
+      "schedule": {
+        "title": "Calendrier des heures creuses",
+        "description": "Configurez uniquement vos horaires d'heures creuses et leurs évolutions.",
         "data": {
           "offpeak_hours": "Heures creuses",
           "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
@@ -60,10 +131,18 @@
     "error": {
       "invalid_offpeak": "Écrivez les heures sous la forme 22:00-06:00, plusieurs plages séparées par des virgules.",
       "missing_new_offpeak": "Indiquez les nouvelles heures creuses qui commencent à cette date.",
-      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les."
+      "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les.",
+      "required_period_entity": "Sélectionnez l’entité qui indique la période actuelle.",
+      "invalid_period_entity": "Choisissez un capteur binaire, un input_boolean ou un interrupteur externe, pas une entité de cette intégration."
     }
   },
   "selector": {
+    "period_source": {
+      "options": {
+        "schedule": "Horaires configurés",
+        "entity": "Entité HC/HP calculée"
+      }
+    },
     "option": {
       "options": {
         "base": "Base : un seul prix toute la journée",

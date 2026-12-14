@@ -1,6 +1,6 @@
 """Config flow and entities in a running Home Assistant, network mocked."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -8,12 +8,13 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.tarif_electricite_fr import frontend_cards
+from custom_components.tarif_electricite_fr import async_setup, frontend_cards
+from custom_components.tarif_electricite_fr.config_flow import TarifConfigFlow
 from custom_components.tarif_electricite_fr.const import (
     CRE_URLS,
     DOMAIN,
@@ -40,18 +41,26 @@ def network(aioclient_mock: AiohttpClientMocker):
     aioclient_mock.get(
         RTE_TEMPO_URL,
         json={
-            "values": {"2026-12-01": "RED", "2026-12-02": "WHITE", "2026-12-02-fallback": "false"}
+            "values": {
+                "2026-12-01": "RED",
+                "2026-12-02": "WHITE",
+                "2026-12-02-fallback": "false",
+            }
         },
     )
     aioclient_mock.get(
         RTE_TEMPO_URL.replace("tempoLight", "tempo"),
         json={"values": {"2026-11-30": "BLUE", "2026-12-01": "RED"}},
     )
-    with patch("custom_components.tarif_electricite_fr.coordinator.parse_edf_pdf", _edf_grid):
+    with patch(
+        "custom_components.tarif_electricite_fr.coordinator.parse_edf_pdf", _edf_grid
+    ):
         yield aioclient_mock
 
 
-async def _setup(hass: HomeAssistant, data: dict, options: dict | None = None) -> MockConfigEntry:
+async def _setup(
+    hass: HomeAssistant, data: dict, options: dict | None = None
+) -> MockConfigEntry:
     await hass.config.async_set_time_zone("Europe/Paris")
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -70,14 +79,20 @@ async def test_flow_hphc(hass: HomeAssistant, network) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"option": "hphc"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "hphc"}
+    )
     assert result["step_id"] == "power"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"power": "9", "offpeak_hours": "25:00-06:00"}
+        result["flow_id"], {"power": "9", "period_source": "schedule"}
+    )
+    assert result["step_id"] == "schedule"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"offpeak_hours": "25:00-06:00"}
     )
     assert result["errors"] == {"offpeak_hours": "invalid_offpeak"}
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"power": "9", "offpeak_hours": "01:30-07:30, 12:30-14:30"}
+        result["flow_id"], {"offpeak_hours": "01:30-07:30, 12:30-14:30"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {"option": "hphc", "power": 9}
@@ -85,13 +100,230 @@ async def test_flow_hphc(hass: HomeAssistant, network) -> None:
     assert result["title"] == "Tarif Bleu Heures Creuses 9 kVA"
 
 
+async def test_yaml_import_creates_base_entry(hass: HomeAssistant, network) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data={"option": "base", "power": 6},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Tarif Bleu Base 6 kVA"
+    assert result["data"] == {"option": "base", "power": 6}
+
+
+async def test_yaml_import_keeps_hphc_entity_source(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data={
+            "option": "hphc",
+            "power": 6,
+            "period_source": "entity",
+            "period_entity": "input_boolean.heures_creuses",
+            "offpeak_hours": "unused schedule value",
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        "period_source": "entity",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+
+
+async def test_yaml_import_without_period_source_keeps_hphc_schedule(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data={
+            "option": "hphc",
+            "power": 6,
+            "offpeak_hours": "01:00-07:00",
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {"offpeak_hours": "01:00-07:00"}
+
+
+async def test_yaml_import_tempo_entity_source(hass: HomeAssistant, network) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data={
+            "option": "tempo",
+            "power": 9,
+            "period_source": "entity",
+            "period_entity": "binary_sensor.tempo_offpeak",
+        },
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        "period_source": "entity",
+        "period_entity": "binary_sensor.tempo_offpeak",
+    }
+
+
+async def test_yaml_import_tempo_schedule_keeps_fixed_hours(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data={"option": "tempo", "power": 9},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {}
+
+
+async def test_yaml_setup_starts_import_flow(hass: HomeAssistant) -> None:
+    config = {DOMAIN: {"option": "base", "power": 6}}
+    with patch.object(
+        hass.config_entries.flow, "async_init", new_callable=AsyncMock
+    ) as async_init:
+        assert await async_setup(hass, config)
+        await hass.async_block_till_done()
+
+    async_init.assert_awaited_once_with(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_IMPORT},
+        data=config[DOMAIN],
+    )
+
+
+async def test_flow_hphc_can_follow_boolean_entity(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "hphc"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"power": "9", "period_source": "entity"}
+    )
+    assert result["step_id"] == "entity"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_entity": "input_boolean.heures_creuses"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        "period_source": "entity",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+
+
+async def test_flow_tempo_can_follow_boolean_entity(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "tempo"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"power": "9", "period_source": "entity"}
+    )
+    assert result["step_id"] == "entity"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_entity": "switch.tempo_heures_creuses"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {
+        "period_source": "entity",
+        "period_entity": "switch.tempo_heures_creuses",
+    }
+
+
+async def test_flow_tempo_schedule_uses_fixed_timetable(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "tempo"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"power": "9", "period_source": "schedule"}
+    )
+    assert result["step_id"] == "schedule"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {}
+
+
+async def test_flow_boolean_entity_is_required_and_rejects_non_boolean_entity(
+    hass: HomeAssistant, network
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "hphc"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"power": "9", "period_source": "entity"},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {},
+    )
+    assert result["errors"] == {"period_entity": "required_period_entity"}
+    # The EntitySelector rejects sensor domains during schema validation,
+    # before the flow's custom entity-domain validation runs.
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"period_entity": "sensor.zlinky_ptec"},
+        )
+
+
+async def test_flow_rejects_this_integrations_sensor_as_its_input(
+    hass: HomeAssistant, network
+) -> None:
+    await _setup(hass, {"option": "hphc", "power": 6})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "hphc"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"power": "9", "period_source": "entity"},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_entity": "binary_sensor.heures_creuses"}
+    )
+    assert result["errors"] == {"period_entity": "invalid_period_entity"}
+
+
 async def test_flow_duplicate_aborts(hass: HomeAssistant, network) -> None:
     await _setup(hass, {"option": "base", "power": 6})
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"option": "base"})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"power": "6"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"option": "base"}
+    )
+    assert result["step_id"] == "power"
+    assert {key.schema for key in result["data_schema"].schema} == {"power"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"power": "6"}
+    )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
 
@@ -125,6 +357,78 @@ async def test_hphc_switches_on_the_minute(
     assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1589"
 
 
+async def test_hphc_follows_boolean_entity(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+    await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "22:00-06:00",
+            "period_source": "entity",
+            "period_entity": "input_boolean.heures_creuses",
+        },
+    )
+    assert hass.states.get("sensor.periode_actuelle").state == "hc"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1589"
+    offpeak = hass.states.get("binary_sensor.heures_creuses")
+    assert offpeak.state == "on"
+    assert offpeak.attributes["next_change"] is None
+
+    hass.states.async_set("input_boolean.heures_creuses", "off")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "hp"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.2142"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "off"
+
+    hass.states.async_set("input_boolean.heures_creuses", "unavailable")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "unknown"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "unknown"
+
+    hass.states.async_set("input_boolean.heures_creuses", "unknown")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "unknown"
+
+    hass.states.async_set("input_boolean.heures_creuses", "valeur_inconnue")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "unknown"
+
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "hc"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1589"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "on"
+    assert (
+        hass.states.get("binary_sensor.heures_creuses").attributes["next_change"]
+        is None
+    )
+
+
+async def test_hphc_entity_created_after_setup(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
+    await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "22:00-06:00",
+            "period_source": "entity",
+            "period_entity": "input_boolean.heures_creuses",
+        },
+    )
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "hc"
+
+
 async def test_tempo_red_night(
     hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -136,6 +440,95 @@ async def test_tempo_red_night(
     assert hass.states.get("sensor.periode_actuelle").state == "rouge_hc"
     assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1615"
     assert hass.states.get("sensor.prix_kwh_rouge_hp").state == "0.7295"
+
+
+async def test_tempo_follows_boolean_entity_and_keeps_rte_colour(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    # Before 06:00 on 2 December, the Tempo day and its colour are still 1 December.
+    freezer.move_to(datetime(2026, 12, 2, 3, 0, tzinfo=PARIS))
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "on")
+    await _setup(
+        hass,
+        {"option": "tempo", "power": 9},
+        {
+            "period_source": "entity",
+            "period_entity": "binary_sensor.zlinky_heures_creuses",
+        },
+    )
+    assert hass.states.get("sensor.couleur_du_jour").state == "rouge"
+    assert hass.states.get("sensor.periode_actuelle").state == "rouge_hc"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1615"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "on"
+    assert (
+        hass.states.get("binary_sensor.heures_creuses").attributes["next_change"]
+        is None
+    )
+
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "off")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "rouge_hp"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.7295"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "off"
+
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "unavailable")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "unknown"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "unknown"
+
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "on")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.periode_actuelle").state == "rouge_hc"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "0.1615"
+    assert hass.states.get("sensor.couleur_du_jour").state == "rouge"
+    assert hass.states.get("binary_sensor.heures_creuses").state == "on"
+    assert (
+        hass.states.get("binary_sensor.heures_creuses").attributes["next_change"]
+        is None
+    )
+
+
+async def test_tempo_offpeak_entity_does_not_depend_on_rte_colour(
+    hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(datetime(2026, 12, 2, 3, 0, tzinfo=PARIS))
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "on")
+    entry = await _setup(
+        hass,
+        {"option": "tempo", "power": 9},
+        {
+            "period_source": "entity",
+            "period_entity": "binary_sensor.zlinky_heures_creuses",
+        },
+    )
+
+    coordinator = entry.runtime_data
+    coordinator._colours.clear()
+    coordinator.data.colours.clear()
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("binary_sensor.heures_creuses").state == "on"
+    assert hass.states.get("sensor.periode_actuelle").state == "unknown"
+    assert hass.states.get("sensor.prix_kwh_actuel").state == "unknown"
+
+
+async def test_tempo_boolean_listener_is_removed_on_unload(
+    hass: HomeAssistant, network
+) -> None:
+    hass.states.async_set("switch.tempo_heures_creuses", "on")
+    entry = await _setup(
+        hass,
+        {"option": "tempo", "power": 9},
+        {"period_source": "entity", "period_entity": "switch.tempo_heures_creuses"},
+    )
+    coordinator = entry.runtime_data
+    with patch.object(coordinator, "async_update_listeners") as update_listeners:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.states.async_set("switch.tempo_heures_creuses", "off")
+        await hass.async_block_till_done()
+        update_listeners.assert_not_called()
 
 
 async def test_all_sources_down_keeps_last_prices(
@@ -151,7 +544,10 @@ async def test_all_sources_down_keeps_last_prices(
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.prix_kwh_actuel").state == "0.2001"
-    assert hass.states.get("sensor.prix_en_vigueur_depuis").attributes["cre_reachable"] is False
+    assert (
+        hass.states.get("sensor.prix_en_vigueur_depuis").attributes["cre_reachable"]
+        is False
+    )
 
 
 async def test_red_tomorrow_heat_until_offpeak_ends(
@@ -171,7 +567,9 @@ async def test_offpeak_binary_hphc_and_none_for_base(
     hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
 ) -> None:
     freezer.move_to(datetime(2026, 9, 19, 14, 0, tzinfo=PARIS))
-    await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "1h/7h30 & 13h/14h30"})
+    await _setup(
+        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "1h/7h30 & 13h/14h30"}
+    )
     offpeak = hass.states.get("binary_sensor.heures_creuses")
     assert offpeak.state == "on"
     assert offpeak.attributes["next_change"] == "2026-09-19T14:30:00+02:00"
@@ -205,7 +603,10 @@ async def test_old_entity_ids_are_renamed(
     freezer.move_to(datetime(2026, 12, 1, 12, tzinfo=PARIS))  # red day in the mock
     await hass.config.async_set_time_zone("Europe/Paris")
     entry = MockConfigEntry(
-        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
+        domain=DOMAIN,
+        data={"option": "tempo", "power": 9},
+        unique_id="tempo_9",
+        title="test",
     )
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -240,7 +641,10 @@ async def test_taken_entity_id_is_left_alone(
         "sensor", "template", "someone_else", suggested_object_id="prix_kwh_actuel"
     )
     entry = MockConfigEntry(
-        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
+        domain=DOMAIN,
+        data={"option": "tempo", "power": 9},
+        unique_id="tempo_9",
+        title="test",
     )
     entry.add_to_hass(hass)
     registry.async_get_or_create(
@@ -313,30 +717,296 @@ async def test_old_fixed_cost_option_off_leaves_the_dashboard_alone(
 ) -> None:
     freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
     energy.data["energy_sources"] = [_grid("sensor.prix_kwh_actuel", 0.7)]
-    entry = await _setup(hass, {"option": "base", "power": 18}, {"energy_fixed_cost": False})
+    entry = await _setup(
+        hass, {"option": "base", "power": 18}, {"energy_fixed_cost": False}
+    )
     assert energy.data["energy_sources"][0]["cost_adjustment_day"] == 0.7
     assert entry.options == {}
 
 
-async def test_options_flow_only_for_hphc(hass: HomeAssistant, network) -> None:
-    entry = await _setup(hass, {"option": "tempo", "power": 9})
+async def test_options_flow_can_configure_tempo_entity(
+    hass: HomeAssistant, network
+) -> None:
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "on")
+    entry = await _setup(
+        hass,
+        {"option": "tempo", "power": 9},
+        {"period_source": "entity"},
+    )
+    assert entry.supports_options is True
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "entity"
+    assert {key.schema for key in result["data_schema"].schema} == {"period_entity"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"period_entity": "required_period_entity"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"period_entity": "binary_sensor.zlinky_heures_creuses"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "period_source": "entity",
+        "period_entity": "binary_sensor.zlinky_heures_creuses",
+    }
+
+
+async def test_options_flow_unavailable_for_tempo_fixed_schedule(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(
+        hass, {"option": "tempo", "power": 12}, {"period_source": "schedule"}
+    )
+
     assert entry.supports_options is False
 
 
-async def test_options_flow_hphc_checks_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
+async def test_reconfigure_flow_switches_period_source_and_preserves_settings(
+    hass: HomeAssistant, network
+) -> None:
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "22:00-06:00",
+            "offpeak_hours_summer": "13:00-15:00",
+            "offpeak_change_date": "2027-07-15",
+            "offpeak_hours_new": "01:00-07:00",
+            "offpeak_hours_new_summer": "02:00-08:00",
+            "period_source": "schedule",
+        },
+    )
+    assert TarifConfigFlow.async_supports_reconfigure(entry) is True
+    context = {
+        "source": config_entries.SOURCE_RECONFIGURE,
+        "entry_id": entry.entry_id,
+    }
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+    assert result["step_id"] == "reconfigure"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_source": "entity"}
+    )
+    assert result["step_id"] == "reconfigure_entity"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"period_entity": "required_period_entity"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_entity": "binary_sensor.heures_creuses"}
+    )
+    assert result["errors"] == {"period_entity": "invalid_period_entity"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_entity": "input_boolean.heures_creuses"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "offpeak_hours": "22:00-06:00",
+        "offpeak_hours_summer": "13:00-15:00",
+        "offpeak_change_date": "2027-07-15",
+        "offpeak_hours_new": "01:00-07:00",
+        "offpeak_hours_new_summer": "02:00-08:00",
+        "period_source": "entity",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+
+    old_coordinator = entry.runtime_data
+    result = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_source": "schedule"}
+    )
+    assert result["step_id"] == "reconfigure_schedule"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "offpeak_hours": "invalid",
+            "offpeak_hours_summer": "",
+            "offpeak_change_date": "",
+            "offpeak_hours_new": "",
+            "offpeak_hours_new_summer": "",
+        },
+    )
+    assert result["errors"] == {"offpeak_hours": "invalid_offpeak"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "offpeak_hours": "01:00-07:00",
+            "offpeak_hours_summer": "",
+            "offpeak_change_date": "",
+            "offpeak_hours_new": "",
+            "offpeak_hours_new_summer": "",
+        },
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "offpeak_hours": "01:00-07:00",
+        "offpeak_hours_summer": "",
+        "offpeak_change_date": "",
+        "offpeak_hours_new": "",
+        "offpeak_hours_new_summer": "",
+        "period_source": "schedule",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+    assert entry.runtime_data is not old_coordinator
+    assert entry.runtime_data.offpeak_on(date(2027, 8, 1)) == [(time(1), time(7))]
+
+
+async def test_tempo_can_be_reconfigured_from_fixed_hours_to_entity(
+    hass: HomeAssistant, network
+) -> None:
+    hass.states.async_set("binary_sensor.zlinky_heures_creuses", "on")
+    entry = await _setup(
+        hass, {"option": "tempo", "power": 9}, {"period_source": "schedule"}
+    )
+    assert TarifConfigFlow.async_supports_reconfigure(entry) is True
+    assert entry.supports_options is False
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    assert result["step_id"] == "reconfigure"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_source": "entity"}
+    )
+    assert result["step_id"] == "reconfigure_entity"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"period_entity": "binary_sensor.zlinky_heures_creuses"},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "period_source": "entity",
+        "period_entity": "binary_sensor.zlinky_heures_creuses",
+    }
+    assert entry.supports_options is True
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "entity"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"period_entity": "binary_sensor.zlinky_heures_creuses"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": entry.entry_id,
+        },
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"period_source": "schedule"}
+    )
+    assert result["step_id"] == "reconfigure_schedule"
+    assert result["data_schema"].schema == {}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "period_source": "schedule",
+        "period_entity": "binary_sensor.zlinky_heures_creuses",
+    }
+    assert entry.supports_options is False
+
+
+async def test_base_does_not_support_reconfiguration(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(hass, {"option": "base", "power": 6})
+
+    assert TarifConfigFlow.async_supports_reconfigure(entry) is False
+
+
+async def test_options_flow_hphc_checks_offpeak(hass: HomeAssistant, network) -> None:
+    entry = await _setup(
+        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    assert {key.schema for key in result["data_schema"].schema} == {
+        "offpeak_hours",
+        "offpeak_hours_summer",
+        "offpeak_change_date",
+        "offpeak_hours_new",
+        "offpeak_hours_new_summer",
+    }
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"offpeak_hours": "nope"}
     )
     assert result["errors"] == {"offpeak_hours": "invalid_offpeak"}
 
 
-async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
+async def test_options_flow_entity_does_not_validate_inactive_hours(
+    hass: HomeAssistant, network
+) -> None:
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "unused schedule value",
+            "period_source": "entity",
+            "period_entity": "input_boolean.heures_creuses",
+        },
+    )
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "entity"
+    assert {key.schema for key in result["data_schema"].schema} == {"period_entity"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"offpeak_hours": "22:00-06:00", "offpeak_hours_summer": "le midi"}
+        result["flow_id"], {"period_entity": "input_boolean.heures_creuses"}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["offpeak_hours"] == "unused schedule value"
+    assert entry.options["period_source"] == "entity"
+
+
+async def test_options_flow_schedule_does_not_validate_inactive_entity(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "22:00-06:00",
+            "period_source": "schedule",
+            "period_entity": "sensor.not_a_period_entity",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    assert {key.schema for key in result["data_schema"].schema}.isdisjoint(
+        {"period_source", "period_entity"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"offpeak_hours": "01:00-07:00"}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "offpeak_hours": "01:00-07:00",
+        "period_source": "schedule",
+        "period_entity": "sensor.not_a_period_entity",
+    }
+
+
+async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None:
+    entry = await _setup(
+        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"offpeak_hours": "22:00-06:00", "offpeak_hours_summer": "le midi"},
     )
     assert result["errors"] == {"offpeak_hours_summer": "invalid_offpeak"}
     result = await hass.config_entries.options.async_configure(
@@ -351,14 +1021,43 @@ async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None
     assert entry.options == {
         "offpeak_hours": "HC (1H00-7H00;13H00-15H00)",
         "offpeak_hours_summer": "HC (2H00-7H00;11H00-14H00)",
+        "period_source": "schedule",
     }
     # emptied again: the same hours all year
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"offpeak_hours": "22:00-06:00"}
     )
     await hass.async_block_till_done()
-    assert entry.options == {"offpeak_hours": "22:00-06:00"}
+    assert entry.options == {
+        "offpeak_hours": "22:00-06:00",
+        "period_source": "schedule",
+    }
+
+
+async def test_options_flow_can_clear_optional_hours(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            "offpeak_hours": "22:00-06:00",
+            "offpeak_hours_summer": "13:00-15:00",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"offpeak_hours_summer": ""}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        "offpeak_hours": "22:00-06:00",
+        "period_source": "schedule",
+    }
 
 
 async def test_offpeak_binary_follows_the_season(
@@ -388,8 +1087,11 @@ NEW_HOURS = {
 
 
 async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
+    entry = await _setup(
+        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
+    )
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
     for missing, error in (
         ("offpeak_hours_new", {"offpeak_hours_new": "missing_new_offpeak"}),
         ("offpeak_change_date", {"offpeak_change_date": "missing_change_date"}),
@@ -398,10 +1100,118 @@ async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
             result["flow_id"], {k: v for k, v in NEW_HOURS.items() if k != missing}
         )
         assert result["errors"] == error
-    result = await hass.config_entries.options.async_configure(result["flow_id"], NEW_HOURS)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], NEW_HOURS
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == NEW_HOURS
+    assert entry.options == {**NEW_HOURS, "period_source": "schedule"}
+
+
+async def test_options_flow_opens_saved_source_and_preserves_other_settings(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {**NEW_HOURS, "period_source": "schedule"},
+    )
+    hass.states.async_set("input_boolean.heures_creuses", "on")
+
+    # Changing the saved source makes the gear open its editor directly instead
+    # of displaying a source selector.
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            "period_source": "entity",
+            "period_entity": "input_boolean.heures_creuses",
+        },
+    )
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "entity"
+    assert {key.schema for key in result["data_schema"].schema} == {"period_entity"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"period_entity": "input_boolean.heures_creuses"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        **NEW_HOURS,
+        "period_source": "entity",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+
+    old_coordinator = entry.runtime_data
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "period_source": "schedule"}
+    )
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], NEW_HOURS
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        **NEW_HOURS,
+        "period_source": "schedule",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+    with patch.object(old_coordinator, "async_update_listeners") as update_listeners:
+        hass.states.async_set("input_boolean.heures_creuses", "off")
+        await hass.async_block_till_done()
+        update_listeners.assert_not_called()
+
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "period_source": "entity"}
+    )
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "entity"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        **NEW_HOURS,
+        "period_source": "entity",
+        "period_entity": "input_boolean.heures_creuses",
+    }
+
+
+async def test_options_flow_schedule_keeps_entity_and_can_clear_hours(
+    hass: HomeAssistant, network
+) -> None:
+    entry = await _setup(
+        hass,
+        {"option": "hphc", "power": 6},
+        {
+            **NEW_HOURS,
+            "period_source": "schedule",
+            "period_entity": "input_boolean.heures_creuses",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["step_id"] == "schedule"
+    assert {key.schema for key in result["data_schema"].schema}.isdisjoint(
+        {"period_source", "period_entity"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**NEW_HOURS, "offpeak_hours_new_summer": ""}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options == {
+        **{
+            key: value
+            for key, value in NEW_HOURS.items()
+            if key != "offpeak_hours_new_summer"
+        },
+        "period_source": "schedule",
+        "period_entity": "input_boolean.heures_creuses",
+    }
 
 
 @pytest.mark.parametrize(
@@ -409,7 +1219,11 @@ async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
     [
         # the evening before: old hours, cut at midnight (the new ones start at 02:00)
         (datetime(2027, 7, 14, 23, 0, tzinfo=PARIS), "on", "2027-07-15T00:00:00+02:00"),
-        (datetime(2027, 7, 14, 12, 0, tzinfo=PARIS), "off", "2027-07-14T22:00:00+02:00"),
+        (
+            datetime(2027, 7, 14, 12, 0, tzinfo=PARIS),
+            "off",
+            "2027-07-14T22:00:00+02:00",
+        ),
         (datetime(2027, 7, 15, 12, 0, tzinfo=PARIS), "on", "2027-07-15T14:00:00+02:00"),
         (datetime(2027, 11, 2, 14, 0, tzinfo=PARIS), "on", "2027-11-02T15:00:00+01:00"),
     ],
@@ -472,7 +1286,9 @@ async def test_cost_sensors_add_the_subscription_pro_rata(
         windows.append(end - start)
         return 1.5
 
-    with patch("custom_components.tarif_electricite_fr.sensor.async_energy_cost", energy_cost):
+    with patch(
+        "custom_components.tarif_electricite_fr.sensor.async_energy_cost", energy_cost
+    ):
         await _setup(hass, {"option": "base", "power": 18})
     day = round(31.14 * 12 / 365, 4)
     for entity_id, days in [
@@ -522,7 +1338,9 @@ async def test_colours_of_last_season(
         asked.append(day)
         return {day: "blanc"}
 
-    with patch("custom_components.tarif_electricite_fr.tempo.fetch_season", fetch_season):
+    with patch(
+        "custom_components.tarif_electricite_fr.tempo.fetch_season", fetch_season
+    ):
         entry = await _setup(hass, {"option": "tempo", "power": 9})
     assert asked == [date(2026, 12, 2), date(2025, 12, 2)]
     assert entry.runtime_data.data.colours[date(2025, 12, 2)] == "blanc"
@@ -553,7 +1371,9 @@ async def test_daily_costs(
     entry = await _setup(hass, {"option": "tempo", "power": 9})
     # The fixture's token dates from before the clock moved
     refresh_token = next(iter(hass_admin_user.refresh_tokens.values()))
-    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh_token))
+    client = await hass_ws_client(
+        hass, hass.auth.async_create_access_token(refresh_token)
+    )
     entry.runtime_data.data.colours[date(2026, 12, 1)] = "blanc"
     entry.runtime_data.data.colours[date(2026, 12, 2)] = "rouge"
     device_id = er.async_get(hass).async_get("sensor.prix_kwh_actuel").device_id
@@ -604,7 +1424,9 @@ async def test_daily_costs_errors(hass: HomeAssistant, network, hass_ws_client) 
     assert answer["error"]["code"] == "invalid_format"
 
 
-async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:
+async def test_card_is_served_and_loaded(
+    hass: HomeAssistant, network, hass_client
+) -> None:
     """The card JS is served, and without a storage dashboard it is loaded as a module."""
     assert await async_setup_component(hass, "http", {})
     with patch.object(frontend_cards, "add_extra_js_url") as add_js:

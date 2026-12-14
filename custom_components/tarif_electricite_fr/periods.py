@@ -80,7 +80,9 @@ def seasonal_offpeak(
 TEMPO_OFFPEAK = [(time(TEMPO_OFFPEAK_START_HOUR), time(TEMPO_DAY_START_HOUR))]
 
 
-def offpeak_ranges(option: str, offpeak: list[tuple[time, time]]) -> list[tuple[time, time]]:
+def offpeak_ranges(
+    option: str, offpeak: list[tuple[time, time]]
+) -> list[tuple[time, time]]:
     """Off-peak ranges of an option: the customer's for HP/HC, fixed for Tempo."""
     if option == OPTION_BASE:
         return []

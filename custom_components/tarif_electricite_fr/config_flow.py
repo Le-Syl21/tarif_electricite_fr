@@ -1,4 +1,5 @@
-"""Config flow: pick the option, subscribed power and HP/HC period source."""
+"""Config flow: pick the option, the subscribed power and, for HP/HC, the off-peak hours
+(with, optionally, different ones in summer)."""
 
 from __future__ import annotations
 
@@ -37,7 +38,6 @@ from .const import (
     DEFAULT_OFFPEAK,
     DOMAIN,
     OPTION_HPHC,
-    OPTION_TEMPO,
     OPTIONS,
     PERIOD_SOURCE_ENTITY,
     PERIOD_SOURCE_SCHEDULE,
@@ -91,8 +91,6 @@ def _offpeak_options(
             CONF_OFFPEAK, current.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
         )
     }
-    # Missing optional fields are blank in a submitted schedule form, so drop
-    # their previous values instead of carrying stale seasonal hours forward.
     for key in (*_OPTIONAL_HOURS, CONF_OFFPEAK_CHANGE):
         value = (user_input.get(key) or "").strip()
         if value:
@@ -168,15 +166,6 @@ def _period_options(
     }
 
 
-class _NullableDateSelector(DateSelector):
-    """Keep the date picker while accepting its cleared (null) value."""
-
-    def __call__(self, value: Any) -> Any:
-        if value is None:
-            return None
-        return super().__call__(value)
-
-
 def _offpeak_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
     # The optional ones are suggested values, not defaults, so that the fields
     # can be emptied again.
@@ -188,7 +177,7 @@ def _offpeak_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
             CONF_OFFPEAK, default=current.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
         ): TextSelector(),
         optional(CONF_OFFPEAK_SUMMER): TextSelector(),
-        optional(CONF_OFFPEAK_CHANGE): _NullableDateSelector(),
+        optional(CONF_OFFPEAK_CHANGE): DateSelector(),
         optional(CONF_OFFPEAK_NEW): TextSelector(),
         optional(CONF_OFFPEAK_NEW_SUMMER): TextSelector(),
     }
@@ -225,34 +214,6 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
         self._option: str | None = None
         self._power: int | None = None
 
-    async def async_step_import(self, user_input: dict[str, Any]) -> ConfigFlowResult:
-        """Create an entry from YAML configuration."""
-        option = user_input.get(CONF_OPTION)
-        try:
-            power = int(user_input[CONF_POWER])
-        except (KeyError, TypeError, ValueError):
-            return self.async_abort(reason="invalid_import")
-
-        if option not in OPTIONS or power not in POWERS[option]:
-            return self.async_abort(reason="invalid_import")
-
-        self._option = option
-        self._power = power
-        options: dict[str, str] = {}
-        if option == OPTION_HPHC:
-            source = user_input.get(CONF_PERIOD_SOURCE, PERIOD_SOURCE_SCHEDULE)
-            if source not in PERIOD_SOURCES:
-                return self.async_abort(reason="invalid_import")
-            if source == PERIOD_SOURCE_SCHEDULE:
-                if _offpeak_errors(user_input):
-                    return self.async_abort(reason="invalid_import")
-                options = _offpeak_options(user_input)
-            else:
-                if _period_errors(user_input, self.hass):
-                    return self.async_abort(reason="invalid_import")
-                options |= _period_options(user_input)
-        return await self._async_create_entry(options)
-
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -288,8 +249,7 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema: dict[Any, Any] = {
             vol.Required(
-                CONF_POWER,
-                default="9" if self._option == OPTION_TEMPO else "6",
+                CONF_POWER, default="6" if self._option != "tempo" else "9"
             ): SelectSelector(
                 SelectSelectorConfig(
                     options=[str(p) for p in POWERS[self._option]],

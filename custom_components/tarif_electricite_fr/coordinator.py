@@ -47,7 +47,6 @@ from .periods import (
     offpeak_ranges,
     parse_offpeak,
     seasonal_offpeak,
-    tempo_day,
 )
 from .prices import GridError, Tariff, choose, parse_cre, parse_edf_pdf
 

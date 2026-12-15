@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import logging
 
-from homeassistant.config_entries import SOURCE_IMPORT
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_ENERGY_FIXED_COST, DOMAIN, OBJECT_IDS
+from .const import CONF_ENERGY_FIXED_COST, OBJECT_IDS
 from .coordinator import TarifConfigEntry, TarifCoordinator
 from .energy import async_remove_fixed_cost
 from .frontend_cards import async_setup_frontend, async_unload_frontend
@@ -19,27 +17,6 @@ from .history import async_setup_history
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Import a YAML-configured entry, used to seed the HA demo instance."""
-    import_config = config.get(DOMAIN)
-    if not isinstance(import_config, dict):
-        return True
-
-    # The demo YAML is only a default. Never add a second entry if the user
-    # already configured this integration through the UI or another YAML file.
-    if hass.config_entries.async_entries(DOMAIN):
-        return True
-
-    hass.async_create_task(
-        hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": SOURCE_IMPORT},
-            data=import_config,
-        )
-    )
-    return True
 
 
 @callback

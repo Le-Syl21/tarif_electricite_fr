@@ -10,7 +10,7 @@
       },
       "power": {
         "title": "Puissance souscrite",
-        "description": "Choisissez votre puissance souscrite. Pour HP/HC, choisissez le calcul de la période actuelle. Tempo conserve ses heures creuses fixes de 22 h à 6 h.",
+        "description": "Choisissez votre puissance souscrite. Pour HP/HC, choisissez le calcul de la période actuelle.",
         "data": {
           "power": "Puissance souscrite"
         }
@@ -88,7 +88,6 @@
     },
     "abort": {
       "already_configured": "Cette option et cette puissance sont déjà configurées.",
-      "invalid_import": "La configuration YAML contient une option ou une puissance souscrite non prise en charge.",
       "reconfigure_successful": "Configuration mise à jour.",
       "reconfigure_not_supported": "Cette option tarifaire n'a pas de source de période configurable."
     }

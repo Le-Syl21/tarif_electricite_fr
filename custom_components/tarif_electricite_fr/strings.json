@@ -10,7 +10,7 @@
       },
       "power": {
         "title": "Subscribed power",
-        "description": "Choose your subscribed power. For HP/HC, choose how to calculate the current period. Tempo keeps its fixed off-peak hours from 22:00 to 06:00.",
+        "description": "Choose your subscribed power. For HP/HC, choose how to calculate the current period.",
         "data": {
           "power": "Subscribed power"
         }
@@ -88,7 +88,6 @@
     },
     "abort": {
       "already_configured": "This option and power are already set up.",
-      "invalid_import": "The YAML configuration has an unsupported option or subscribed power.",
       "reconfigure_successful": "Configuration updated.",
       "reconfigure_not_supported": "This tariff option has no configurable period source."
     }

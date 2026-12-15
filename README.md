@@ -18,7 +18,7 @@ Pour une option et une puissance souscrite, l'intégration crée :
 | Entité | Option | Quoi | Exemple |
 |---|---|---|---|
 | `sensor.prix_kwh_actuel` | toutes | Prix du kWh TTC, à brancher dans le tableau de bord Énergie | 0,1589 |
-| `binary_sensor.heures_creuses` | toutes | Allumé pendant les heures creuses ; `next_change` donne la prochaine bascule si elle est calculable | Allumé, jusqu'à 06:00 |
+| `binary_sensor.heures_creuses` | toutes | Allumé pendant les heures creuses ; attribut `next_change` = prochaine bascule | Allumé, jusqu'à 06:00 |
 | `sensor.periode_actuelle` | toutes | Période en cours | `rouge_hp` |
 | `sensor.abonnement_mensuel` | toutes | Abonnement mensuel TTC | 15,86 € |
 | `sensor.prix_en_vigueur_depuis` · `sensor.source_des_prix` | toutes | Diagnostic | 01/08/2026, CRE |
@@ -179,7 +179,7 @@ For one pricing option and one subscribed power, the integration creates:
 | Entity | Option | What | Example |
 |---|---|---|---|
 | `sensor.prix_kwh_actuel` | all | Price of the kWh incl. taxes, for the Energy dashboard | 0.1589 |
-| `binary_sensor.heures_creuses` | all | On during off-peak hours; `next_change` gives the next switch when it can be calculated | On, until 06:00 |
+| `binary_sensor.heures_creuses` | all | On during off-peak hours; `next_change` attribute holds the next switch | On, until 06:00 |
 | `sensor.periode_actuelle` | all | Period in force | `rouge_hp` |
 | `sensor.abonnement_mensuel` | all | Monthly subscription incl. taxes | €15.86 |
 | `sensor.prix_en_vigueur_depuis` · `sensor.source_des_prix` | all | Diagnostic | 2026-08-01, CRE |

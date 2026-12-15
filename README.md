@@ -254,6 +254,44 @@ Questions, bug reports, or just want to chat? Join the Discord, *Home Assistant*
 
 ## Development / Développement
 
+### Local Home Assistant / Home Assistant local (Linux)
+
+The Linux container mounts this checkout directly, so Home Assistant loads the integration under development without HACS. Install Podman (default) or Docker, then run from the repo
+sitory root:
+
+```sh
+bash linux-test/run_dev_container.sh
+```
+
+Open <http://localhost:9124> and finish Home Assistant's first-run setup. **Tarif électricité FR** is preconfigured as Base, 6 kVA; no Add integration step is needed. Other integrat
+ions offered during onboarding, including Google Translate, are left as configured by Home Assistant. Tarif's YAML settings are in `linux-test/config/configuration.yaml` (ignored by
+Git), where you can change the demo option and power. Restart Home Assistant after Python code changes; the checkout is mounted, so the image does not need rebuilding. See [`linux-te
+st/CONTRIBUTING-fr.md`](linux-test/CONTRIBUTING-fr.md) for Docker and port options.
+
+Le conteneur Linux monte directement ce checkout : Home Assistant charge l'intégration en cours de développement sans HACS. Installez Podman (par défaut) ou Docker, puis lancez la c
+ommande ci-dessus depuis la racine du dépôt. Ouvrez <http://localhost:9124> et terminez le premier démarrage ; **Tarif électricité FR** est préconfigurée en Base, 6 kVA, sans étape d
+'ajout dans l'interface. Les autres intégrations proposées par l'assistant, dont Google Translate, restent telles que configurées par Home Assistant. Ses réglages YAML se trouvent da
+ns `linux-test/config/configuration.yaml` (ignoré par Git). Après une modification Python, redémarrez Home Assistant ; l'image n'a pas besoin d'être reconstruite.
+
+### Pytest in a Linux container / Pytest dans un conteneur Linux
+
+Run the tests in a temporary container (the Home Assistant container can remain running):
+
+```sh
+bash linux-test/run_tests.sh
+bash linux-test/run_tests.sh tests/test_integration.py -k boolean_entity
+```
+
+Lancez pytest dans un conteneur temporaire (l'instance Home Assistant peut rester démarrée) :
+
+```sh
+bash linux-test/run_tests.sh
+```
+
+Home Assistant and pytest share one image built from `linux-test/requirements_dev.txt` (which includes `requirements_test.txt`). They run as separate containers, so pytest can run w
+hile the HA instance remains up; pytest uses its in-process HA test harness, not the running server. Local virtual-environment alternative / Alternative dans un environnement virtuel
+ local :
+
 ```sh
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements_test.txt

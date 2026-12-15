@@ -41,14 +41,7 @@ POWERS: Final = {
 PERIODS: Final = {
     OPTION_BASE: ("base",),
     OPTION_HPHC: ("hp", "hc"),
-    OPTION_TEMPO: (
-        "bleu_hc",
-        "bleu_hp",
-        "blanc_hc",
-        "blanc_hp",
-        "rouge_hc",
-        "rouge_hp",
-    ),
+    OPTION_TEMPO: ("bleu_hc", "bleu_hp", "blanc_hc", "blanc_hp", "rouge_hc", "rouge_hp"),
 }
 
 DEFAULT_OFFPEAK: Final = "22:00-06:00"
@@ -84,9 +77,7 @@ UPDATE_INTERVAL: Final = timedelta(hours=1)
 EDF_GRID_REFRESH: Final = timedelta(hours=12)
 
 # Browsers only: particulier.edf.fr answers 403 to unknown user agents.
-USER_AGENT: Final = (
-    "Mozilla/5.0 (X11; Linux x86_64) Home Assistant tarif_electricite_fr"
-)
+USER_AGENT: Final = "Mozilla/5.0 (X11; Linux x86_64) Home Assistant tarif_electricite_fr"
 
 STORAGE_VERSION: Final = 1
 

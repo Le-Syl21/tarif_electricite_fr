@@ -72,11 +72,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
 
     def __init__(self, hass: HomeAssistant, entry: TarifConfigEntry) -> None:
         super().__init__(
-            hass,
-            _LOGGER,
-            config_entry=entry,
-            name=DOMAIN,
-            update_interval=UPDATE_INTERVAL,
+            hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=UPDATE_INTERVAL
         )
         self.option: str = entry.data[CONF_OPTION]
         self.power: int = entry.data[CONF_POWER]
@@ -90,9 +86,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
             if self.option == OPTION_HPHC
             else None
         )
-        self._store: Store[dict] = Store(
-            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
-        )
+        self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._session = async_get_clientsession(hass)
         self._cre_text: str | None = None
         self._cre_modified: str | None = None
@@ -109,9 +103,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         options = self.config_entry.options
         change = options.get(CONF_OFFPEAK_CHANGE)
         if change and day >= date.fromisoformat(change):
-            winter, summer = options[CONF_OFFPEAK_NEW], options.get(
-                CONF_OFFPEAK_NEW_SUMMER
-            )
+            winter, summer = options[CONF_OFFPEAK_NEW], options.get(CONF_OFFPEAK_NEW_SUMMER)
         else:
             winter = options.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
             summer = options.get(CONF_OFFPEAK_SUMMER)
@@ -170,8 +162,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         if last := stored.get("last"):
             self._last = Tariff.from_dict(last)
         self._colours = {
-            date.fromisoformat(day): colour
-            for day, colour in stored.get("colours", {}).items()
+            date.fromisoformat(day): colour for day, colour in stored.get("colours", {}).items()
         }
 
     @callback
@@ -262,10 +253,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         year_ago = today - timedelta(days=365)
         days = (year_ago + timedelta(days=n) for n in range(365))
         if any(d not in self._colours for d in days):
-            self._colours = {
-                **await tempo.fetch_season(self._session, year_ago),
-                **self._colours,
-            }
+            self._colours = {**await tempo.fetch_season(self._session, year_ago), **self._colours}
 
     async def _async_update_data(self) -> TarifData:
         now = dt_util.now()
@@ -299,6 +287,4 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
                 "colours": {d.isoformat(): c for d, c in self._colours.items()},
             }
         )
-        return TarifData(
-            tariff=tariff, colours=dict(self._colours), cre_ok=cre_ok, edf_ok=edf_ok
-        )
+        return TarifData(tariff=tariff, colours=dict(self._colours), cre_ok=cre_ok, edf_ok=edf_ok)

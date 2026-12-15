@@ -41,26 +41,18 @@ def network(aioclient_mock: AiohttpClientMocker):
     aioclient_mock.get(
         RTE_TEMPO_URL,
         json={
-            "values": {
-                "2026-12-01": "RED",
-                "2026-12-02": "WHITE",
-                "2026-12-02-fallback": "false",
-            }
+            "values": {"2026-12-01": "RED", "2026-12-02": "WHITE", "2026-12-02-fallback": "false"}
         },
     )
     aioclient_mock.get(
         RTE_TEMPO_URL.replace("tempoLight", "tempo"),
         json={"values": {"2026-11-30": "BLUE", "2026-12-01": "RED"}},
     )
-    with patch(
-        "custom_components.tarif_electricite_fr.coordinator.parse_edf_pdf", _edf_grid
-    ):
+    with patch("custom_components.tarif_electricite_fr.coordinator.parse_edf_pdf", _edf_grid):
         yield aioclient_mock
 
 
-async def _setup(
-    hass: HomeAssistant, data: dict, options: dict | None = None
-) -> MockConfigEntry:
+async def _setup(hass: HomeAssistant, data: dict, options: dict | None = None) -> MockConfigEntry:
     await hass.config.async_set_time_zone("Europe/Paris")
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -79,9 +71,7 @@ async def test_flow_hphc(hass: HomeAssistant, network) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"option": "hphc"}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"option": "hphc"})
     assert result["step_id"] == "power"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"power": "9", "period_source": "schedule"}
@@ -175,12 +165,8 @@ async def test_flow_duplicate_aborts(hass: HomeAssistant, network) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"option": "base"}
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"power": "6"}
-    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"option": "base"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"power": "6"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
 
@@ -312,10 +298,7 @@ async def test_all_sources_down_keeps_last_prices(
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.prix_kwh_actuel").state == "0.2001"
-    assert (
-        hass.states.get("sensor.prix_en_vigueur_depuis").attributes["cre_reachable"]
-        is False
-    )
+    assert hass.states.get("sensor.prix_en_vigueur_depuis").attributes["cre_reachable"] is False
 
 
 async def test_red_tomorrow_heat_until_offpeak_ends(
@@ -335,9 +318,7 @@ async def test_offpeak_binary_hphc_and_none_for_base(
     hass: HomeAssistant, network, freezer: FrozenDateTimeFactory
 ) -> None:
     freezer.move_to(datetime(2026, 9, 19, 14, 0, tzinfo=PARIS))
-    await _setup(
-        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "1h/7h30 & 13h/14h30"}
-    )
+    await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "1h/7h30 & 13h/14h30"})
     offpeak = hass.states.get("binary_sensor.heures_creuses")
     assert offpeak.state == "on"
     assert offpeak.attributes["next_change"] == "2026-09-19T14:30:00+02:00"
@@ -371,10 +352,7 @@ async def test_old_entity_ids_are_renamed(
     freezer.move_to(datetime(2026, 12, 1, 12, tzinfo=PARIS))  # red day in the mock
     await hass.config.async_set_time_zone("Europe/Paris")
     entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={"option": "tempo", "power": 9},
-        unique_id="tempo_9",
-        title="test",
+        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
     )
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -409,10 +387,7 @@ async def test_taken_entity_id_is_left_alone(
         "sensor", "template", "someone_else", suggested_object_id="prix_kwh_actuel"
     )
     entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={"option": "tempo", "power": 9},
-        unique_id="tempo_9",
-        title="test",
+        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
     )
     entry.add_to_hass(hass)
     registry.async_get_or_create(
@@ -485,9 +460,7 @@ async def test_old_fixed_cost_option_off_leaves_the_dashboard_alone(
 ) -> None:
     freezer.move_to(datetime(2026, 9, 19, 12, tzinfo=PARIS))
     energy.data["energy_sources"] = [_grid("sensor.prix_kwh_actuel", 0.7)]
-    entry = await _setup(
-        hass, {"option": "base", "power": 18}, {"energy_fixed_cost": False}
-    )
+    entry = await _setup(hass, {"option": "base", "power": 18}, {"energy_fixed_cost": False})
     assert energy.data["energy_sources"][0]["cost_adjustment_day"] == 0.7
     assert entry.options == {}
 
@@ -588,9 +561,7 @@ async def test_base_does_not_support_reconfiguration(
 
 
 async def test_options_flow_hphc_checks_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(
-        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
-    )
+    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "schedule"
     assert {key.schema for key in result["data_schema"].schema} == {
@@ -663,14 +634,11 @@ async def test_options_flow_schedule_does_not_validate_inactive_entity(
 
 
 async def test_options_flow_summer_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(
-        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
-    )
+    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "schedule"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"offpeak_hours": "22:00-06:00", "offpeak_hours_summer": "le midi"},
+        result["flow_id"], {"offpeak_hours": "22:00-06:00", "offpeak_hours_summer": "le midi"}
     )
     assert result["errors"] == {"offpeak_hours_summer": "invalid_offpeak"}
     result = await hass.config_entries.options.async_configure(
@@ -727,9 +695,7 @@ NEW_HOURS = {
 
 
 async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
-    entry = await _setup(
-        hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"}
-    )
+    entry = await _setup(hass, {"option": "hphc", "power": 6}, {"offpeak_hours": "22:00-06:00"})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "schedule"
     for missing, error in (
@@ -740,9 +706,7 @@ async def test_options_flow_new_offpeak(hass: HomeAssistant, network) -> None:
             result["flow_id"], {k: v for k, v in NEW_HOURS.items() if k != missing}
         )
         assert result["errors"] == error
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], NEW_HOURS
-    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], NEW_HOURS)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options == {**NEW_HOURS, "period_source": "schedule"}
@@ -855,11 +819,7 @@ async def test_options_flow_schedule_keeps_inactive_entity(
     [
         # the evening before: old hours, cut at midnight (the new ones start at 02:00)
         (datetime(2027, 7, 14, 23, 0, tzinfo=PARIS), "on", "2027-07-15T00:00:00+02:00"),
-        (
-            datetime(2027, 7, 14, 12, 0, tzinfo=PARIS),
-            "off",
-            "2027-07-14T22:00:00+02:00",
-        ),
+        (datetime(2027, 7, 14, 12, 0, tzinfo=PARIS), "off", "2027-07-14T22:00:00+02:00"),
         (datetime(2027, 7, 15, 12, 0, tzinfo=PARIS), "on", "2027-07-15T14:00:00+02:00"),
         (datetime(2027, 11, 2, 14, 0, tzinfo=PARIS), "on", "2027-11-02T15:00:00+01:00"),
     ],
@@ -922,9 +882,7 @@ async def test_cost_sensors_add_the_subscription_pro_rata(
         windows.append(end - start)
         return 1.5
 
-    with patch(
-        "custom_components.tarif_electricite_fr.sensor.async_energy_cost", energy_cost
-    ):
+    with patch("custom_components.tarif_electricite_fr.sensor.async_energy_cost", energy_cost):
         await _setup(hass, {"option": "base", "power": 18})
     day = round(31.14 * 12 / 365, 4)
     for entity_id, days in [
@@ -974,9 +932,7 @@ async def test_colours_of_last_season(
         asked.append(day)
         return {day: "blanc"}
 
-    with patch(
-        "custom_components.tarif_electricite_fr.tempo.fetch_season", fetch_season
-    ):
+    with patch("custom_components.tarif_electricite_fr.tempo.fetch_season", fetch_season):
         entry = await _setup(hass, {"option": "tempo", "power": 9})
     assert asked == [date(2026, 12, 2), date(2025, 12, 2)]
     assert entry.runtime_data.data.colours[date(2025, 12, 2)] == "blanc"
@@ -1007,9 +963,7 @@ async def test_daily_costs(
     entry = await _setup(hass, {"option": "tempo", "power": 9})
     # The fixture's token dates from before the clock moved
     refresh_token = next(iter(hass_admin_user.refresh_tokens.values()))
-    client = await hass_ws_client(
-        hass, hass.auth.async_create_access_token(refresh_token)
-    )
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh_token))
     entry.runtime_data.data.colours[date(2026, 12, 1)] = "blanc"
     entry.runtime_data.data.colours[date(2026, 12, 2)] = "rouge"
     device_id = er.async_get(hass).async_get("sensor.prix_kwh_actuel").device_id
@@ -1060,9 +1014,7 @@ async def test_daily_costs_errors(hass: HomeAssistant, network, hass_ws_client) 
     assert answer["error"]["code"] == "invalid_format"
 
 
-async def test_card_is_served_and_loaded(
-    hass: HomeAssistant, network, hass_client
-) -> None:
+async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:
     """The card JS is served, and without a storage dashboard it is loaded as a module."""
     assert await async_setup_component(hass, "http", {})
     with patch.object(frontend_cards, "add_extra_js_url") as add_js:

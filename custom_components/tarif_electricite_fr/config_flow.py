@@ -92,8 +92,7 @@ def _offpeak_options(
         )
     }
     for key in (*_OPTIONAL_HOURS, CONF_OFFPEAK_CHANGE):
-        value = (user_input.get(key) or "").strip()
-        if value:
+        if value := (user_input.get(key) or "").strip():
             options[key] = value
     return options
 
@@ -214,9 +213,7 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
         self._option: str | None = None
         self._power: int | None = None
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             self._option = user_input[CONF_OPTION]
             return await self.async_step_power()
@@ -235,9 +232,7 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
         )
 
-    async def async_step_power(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._option is not None
         if user_input is not None:
             self._power = int(user_input[CONF_POWER])

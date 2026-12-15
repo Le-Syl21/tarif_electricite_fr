@@ -10,7 +10,10 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -23,18 +26,28 @@ from .const import (
     CONF_OFFPEAK_NEW_SUMMER,
     CONF_OFFPEAK_SUMMER,
     CONF_OPTION,
+    CONF_PERIOD_ENTITY,
+    CONF_PERIOD_SOURCE,
     CONF_POWER,
     CRE_URLS,
     DEFAULT_OFFPEAK,
     DOMAIN,
     EDF_GRID_REFRESH,
     EDF_GRID_URL,
+    OPTION_HPHC,
     OPTION_TEMPO,
+    PERIOD_SOURCE_ENTITY,
     STORAGE_VERSION,
     UPDATE_INTERVAL,
     USER_AGENT,
 )
-from .periods import current_period, parse_offpeak, seasonal_offpeak
+from .periods import (
+    current_period,
+    in_ranges,
+    offpeak_ranges,
+    parse_offpeak,
+    seasonal_offpeak,
+)
 from .prices import GridError, Tariff, choose, parse_cre, parse_edf_pdf
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,6 +76,16 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         )
         self.option: str = entry.data[CONF_OPTION]
         self.power: int = entry.data[CONF_POWER]
+        self._period_source = (
+            entry.options.get(CONF_PERIOD_SOURCE)
+            if self.option == OPTION_HPHC
+            else None
+        )
+        self._period_entity = (
+            entry.options.get(CONF_PERIOD_ENTITY)
+            if self.option == OPTION_HPHC
+            else None
+        )
         self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._session = async_get_clientsession(hass)
         self._cre_text: str | None = None
@@ -73,6 +96,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         self._colours: dict[date, str] = {}
         self._season_fetched: date | None = None
         self._unsub_tick = None
+        self._unsub_period_entity = None
 
     def offpeak_on(self, day: date) -> list[tuple[time, time]]:
         """The customer's off-peak ranges on ``day`` (HP/HC): new hours, then season."""
@@ -93,8 +117,40 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
     def offpeak(self) -> list[tuple[time, time]]:
         return self.offpeak_on(dt_util.now().date())
 
+    @property
+    def uses_period_entity(self) -> bool:
+        return (
+            self.option == OPTION_HPHC and self._period_source == PERIOD_SOURCE_ENTITY
+        )
+
+    def _entity_period(self) -> str | None:
+        if not self._period_entity:
+            return None
+        state = self.hass.states.get(self._period_entity)
+        if state is None:
+            return None
+        value = state.state.strip().casefold()
+        if value in {"unknown", "unavailable"}:
+            return None
+        if value == "on":
+            return "hc"
+        if value == "off":
+            return "hp"
+        return None
+
     def period_now(self) -> str | None:
+        if self.uses_period_entity:
+            return self._entity_period()
         return current_period(self.option, dt_util.now(), self.offpeak, self._colours)
+
+    def offpeak_now(self) -> bool | None:
+        """Whether it is off-peak now, or unknown when the selected sensor is unclear."""
+        if self.uses_period_entity:
+            period = self._entity_period()
+            return None if period is None else period == "hc"
+        return in_ranges(
+            dt_util.now().time(), offpeak_ranges(self.option, self.offpeak)
+        )
 
     async def async_load(self) -> None:
         """Restore what the previous run knew, so a dead source is not a blank."""
@@ -108,9 +164,23 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         self._colours = {
             date.fromisoformat(day): colour for day, colour in stored.get("colours", {}).items()
         }
+
+    @callback
+    def async_start(self) -> None:
+        """Start listeners only after the first price refresh has succeeded."""
         # Periods change on the minute (HP/HC, 06:00 and 22:00 for Tempo):
         # refresh the entities then, without fetching anything.
         self._unsub_tick = async_track_time_change(self.hass, self._tick, second=0)
+        if self.uses_period_entity and self._period_entity:
+            self._unsub_period_entity = async_track_state_change_event(
+                self.hass, [self._period_entity], self._period_changed
+            )
+
+    @callback
+    def _period_changed(self, _event) -> None:
+        """Update period and price sensors immediately when the selected sensor changes."""
+        if self.data is not None:
+            self.async_update_listeners()
 
     @callback
     def _tick(self, _now: datetime) -> None:
@@ -121,6 +191,9 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         if self._unsub_tick:
             self._unsub_tick()
             self._unsub_tick = None
+        if self._unsub_period_entity:
+            self._unsub_period_entity()
+            self._unsub_period_entity = None
         await super().async_shutdown()
 
     async def _fetch_cre(self) -> bool:

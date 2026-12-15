@@ -7,6 +7,8 @@ DOMAIN: Final = "tarif_electricite_fr"
 
 CONF_OPTION: Final = "option"
 CONF_POWER: Final = "power"
+CONF_PERIOD_SOURCE: Final = "period_source"
+CONF_PERIOD_ENTITY: Final = "period_entity"
 CONF_OFFPEAK: Final = "offpeak_hours"
 # Optional: the off-peak hours from 1 April to 31 October when they differ
 # (Enedis reform, phase 2 from 1 December 2026); CONF_OFFPEAK then holds the
@@ -23,6 +25,10 @@ OPTION_BASE: Final = "base"
 OPTION_HPHC: Final = "hphc"
 OPTION_TEMPO: Final = "tempo"
 OPTIONS: Final = (OPTION_BASE, OPTION_HPHC, OPTION_TEMPO)
+
+PERIOD_SOURCE_SCHEDULE: Final = "schedule"
+PERIOD_SOURCE_ENTITY: Final = "entity"
+PERIOD_SOURCES: Final = (PERIOD_SOURCE_SCHEDULE, PERIOD_SOURCE_ENTITY)
 
 # Subscribed powers offered by the "Tarif Bleu" residential grid, in kVA.
 POWERS: Final = {

@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from .const import OBJECT_IDS
 from .coordinator import TarifConfigEntry, TarifCoordinator
 from .entity import device_info
-from .periods import in_ranges, next_change, offpeak_ranges
+from .periods import next_change, offpeak_ranges
 
 
 async def async_setup_entry(
@@ -30,8 +30,8 @@ async def async_setup_entry(
 class OffpeakBinarySensor(CoordinatorEntity[TarifCoordinator], BinarySensorEntity):
     """On during off-peak hours; knows when they end or start next.
 
-    Only the clock is needed, so it stays right when the price sources are
-    down or, for Tempo, before the day's colour is known.
+    It stays independent of price-source health. With configured hours it uses
+    the clock; with an external HP/HC entity it follows that entity's state.
     """
 
     _attr_has_entity_name = True
@@ -52,11 +52,12 @@ class OffpeakBinarySensor(CoordinatorEntity[TarifCoordinator], BinarySensorEntit
         return offpeak_ranges(self.coordinator.option, self.coordinator.offpeak_on(day))
 
     @property
-    def is_on(self) -> bool:
-        now = dt_util.now()
-        return in_ranges(now.time(), self._ranges_on(now.date()))
+    def is_on(self) -> bool | None:
+        return self.coordinator.offpeak_now()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        if self.coordinator.uses_period_entity:
+            return {"next_change": None}
         change = next_change(dt_util.now(), self._ranges_on)
         return {"next_change": change.isoformat() if change else None}

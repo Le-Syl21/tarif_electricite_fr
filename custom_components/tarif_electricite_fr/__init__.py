@@ -48,11 +48,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> boo
     coordinator = TarifCoordinator(hass, entry)
     await coordinator.async_load()
     await coordinator.async_config_entry_first_refresh()
+    coordinator.async_start()
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_reload))
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    async_setup_history(hass)
-    await async_setup_frontend(hass)
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        async_setup_history(hass)
+        await async_setup_frontend(hass)
+    except BaseException:
+        await coordinator.async_shutdown()
+        raise
     return True
 
 

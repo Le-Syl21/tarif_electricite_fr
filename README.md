@@ -100,7 +100,32 @@ L'intégration ajoute sa carte au tableau de bord, sans rien installer : *Modifi
 1. Dans HACS, cherchez *Tarif électricité FR* ([ou ouvrez-la directement dans votre HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Le-Syl21&repository=tarif_electricite_fr&category=integration)).
 2. Installez-la, redémarrez Home Assistant.
 3. *Paramètres* → *Appareils et services* → *Ajouter une intégration* → *Tarif électricité FR*.
-4. Choisissez l'option, puis la puissance (en kVA, sur votre facture). Pour Heures Creuses, recopiez vos heures creuses telles qu'écrites sur la facture : `22:00-06:00`, `1h/7h30 & 13h/14h30` ou `HC (22H30-6H30)` sont acceptés. Elles se modifient ensuite dans *Configurer*.
+4. Choisissez l'option, puis la puissance (en kVA, sur votre facture). Pour Heures Creuses, le calcul par horaires reste le mode par défaut : recopiez les heures de votre facture (`22:00-06:00`, `1h/7h30 & 13h/14h30` ou `HC (22H30-6H30)`). Pour cette option, vous pouvez aussi suivre une entité booléenne calculée depuis le ZLinky (voir ci-dessous).
+
+#### Suivre les heures creuses HP/HC depuis le ZLinky
+
+Pour l'option HP/HC, l'intégration peut suivre une entité booléenne calculée : `on` signifie heures creuses et `off` heures pleines. Le calcul par horaires configurés reste le défaut ; pour basculer, sélectionnez l'entité lors de l'ajout ou ensuite dans *Reconfigurer* (menu « … »). La roue crantée ouvre les réglages de la source active. Les horaires restent enregistrés et peuvent être réutilisés en revenant au calcul horaire.
+
+Créez l'entité HP/HC avec les helpers Template intégrés à Home Assistant : *Paramètres* → *Appareils et services* → *Assistants* → *Créer un assistant* → *Template* → *Capteur binaire*. Choisissez manuellement l'appareil LiXee dans le champ *Appareil* du helper (ce sélecteur existe dès Home Assistant 2025.3.0). `sensor.zlinky_ptec` et les états PTEC ci-dessous sont des exemples : remplacez-les par l'ID et les états réels de votre ZLinky.
+
+Pour un contrat HP/HC :
+
+État :
+
+```jinja
+{% set ptec = states('sensor.zlinky_ptec') | upper %}
+{{ ptec in ['HC..', 'HCJB', 'HCJW', 'HCJR'] }}
+```
+
+Disponibilité :
+
+```jinja
+{% set ptec = states('sensor.zlinky_ptec') | upper %}
+{{ ptec in ['HC..', 'HP..', 'HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
+```
+
+Collez séparément la première formule dans le champ *État* et la seconde dans *Disponibilité* du helper. Si votre ZLinky expose LTARF plutôt que PTEC, remplacez les exemples `HC..` et `HP..` par les libellés exacts observés dans l'entité (ils dépendent du fournisseur). Un état inattendu rend ainsi le helper indisponible au lieu de le traiter à tort comme HP. Sélectionnez ensuite le helper binaire dans *Reconfigurer* (menu « … » de l'intégration). Voir la [documentation LiXee du ZLinky](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) et celle des [helpers Template](https://www.home-assistant.io/integrations/template/).
+
 L'abonnement n'apparaît pas dans le coût du tableau de bord Énergie : Home Assistant ne sait pas encore y ajouter un coût fixe. Les capteurs de coût de l'intégration, eux, l'incluent (attribut `subscription_share`).
 
 ### D'où viennent les prix
@@ -117,7 +142,7 @@ Couleurs Tempo : l'API publique de **RTE**, avec [api-couleur-tempo.fr](https://
 
 - **Les prix** du Tarif Bleu, Tempo compris, sont proposés par la CRE et fixés par l'État (décision publiée au Journal officiel). Ils sont les mêmes partout en France métropolitaine continentale.
 - **La couleur de chaque jour Tempo** est choisie par RTE, le gestionnaire du réseau de transport, la veille vers 11 h, dans la limite de 43 jours blancs et 22 jours rouges par saison (du 1er septembre au 31 août).
-- **Vos heures creuses** (option Heures Creuses) sont fixées par votre gestionnaire de réseau de distribution, Enedis ou votre entreprise locale, compteur par compteur, dans le cadre défini par la CRE. Elles figurent sur votre facture. Elles peuvent changer : pensez à les mettre à jour dans *Configurer*. Avec la réforme d'Enedis déployée de décembre 2026 à octobre 2027, beaucoup de contrats ont des heures creuses différentes en été (du 1er avril au 31 octobre) et en hiver : renseignez alors celles d'hiver dans le premier champ et celles d'été dans le second, l'intégration bascule seule à chaque saison. Votre fournisseur vous prévient un mois avant le changement : saisissez dès ce moment la date et les nouvelles heures, l'intégration change le jour dit. Les heures creuses Tempo, elles, sont les mêmes pour tous : 22 h - 6 h.
+- **Vos heures creuses** (option Heures Creuses) sont fixées par votre gestionnaire de réseau de distribution, Enedis ou votre entreprise locale, compteur par compteur, dans le cadre défini par la CRE. Elles figurent sur votre facture. Vous pouvez les calculer à partir des horaires saisis ou les suivre depuis une entité booléenne calculée depuis le ZLinky. Elles peuvent changer : pensez à les mettre à jour dans *Configurer*. Avec la réforme d'Enedis déployée de décembre 2026 à octobre 2027, beaucoup de contrats ont des heures creuses différentes en été (du 1er avril au 31 octobre) et en hiver : renseignez alors celles d'hiver dans le premier champ et celles d'été dans le second, l'intégration bascule seule à chaque saison. Votre fournisseur vous prévient un mois avant le changement : saisissez dès ce moment la date et les nouvelles heures, l'intégration change le jour dit. Les heures creuses Tempo, elles, sont les mêmes pour tous : 22 h - 6 h.
 
 ### Vous n'êtes pas client EDF ?
 
@@ -208,7 +233,32 @@ The integration adds its own card to the dashboard, nothing to install: *Edit da
 1. In HACS, search for *Tarif électricité FR* ([or open it straight in your HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Le-Syl21&repository=tarif_electricite_fr&category=integration)).
 2. Install it, restart Home Assistant.
 3. *Settings* → *Devices & services* → *Add integration* → *Tarif électricité FR*.
-4. Pick the option, then the power (in kVA, on your bill). For Heures Creuses, copy your off-peak hours as written on your bill: `22:00-06:00`, `1h/7h30 & 13h/14h30` or `HC (22H30-6H30)` are accepted. They can be changed later under *Configure*.
+4. Pick the option, then the power (in kVA, on your bill). For Heures Creuses, the configured timetable remains the default: enter the off-peak hours from your bill (`22:00-06:00`, `1h/7h30 & 13h/14h30` or `HC (22H30-6H30)`). For this option, you can also follow a Boolean entity calculated from ZLinky (see below).
+
+#### Follow HP/HC off-peak hours from ZLinky
+
+For the HP/HC option, the integration can follow a calculated Boolean entity: `on` means off-peak and `off` means peak. Configured hours remain the default; select the entity during setup or later under *Reconfigure* in the integration's “…” menu. The gear opens settings for the active source. Your hours remain saved and can be reused by switching back to timetable calculation.
+
+Create the HP/HC entity with Home Assistant's built-in Template helper: *Settings* → *Devices & services* → *Helpers* → *Create helper* → *Template* → *Binary sensor*. Manually select the LiXee device in the helper's *Device* field (this selector is available from Home Assistant 2025.3.0). `sensor.zlinky_ptec` and the PTEC values below are examples; replace them with your ZLinky entity ID and actual states.
+
+For an HP/HC contract:
+
+State:
+
+```jinja
+{% set ptec = states('sensor.zlinky_ptec') | upper %}
+{{ ptec in ['HC..', 'HCJB', 'HCJW', 'HCJR'] }}
+```
+
+Availability:
+
+```jinja
+{% set ptec = states('sensor.zlinky_ptec') | upper %}
+{{ ptec in ['HC..', 'HP..', 'HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
+```
+
+Paste the first formula into the helper's *State* field and the second into *Availability*. If your ZLinky exposes LTARF instead of PTEC, replace examples such as `HC..` and `HP..` with the exact labels shown by your entity (they depend on the supplier). An unexpected value then makes the helper unavailable instead of incorrectly treating it as peak. Select the binary helper in *Reconfigure*. See the [LiXee ZLinky documentation](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) and Home Assistant's [Template helper documentation](https://www.home-assistant.io/integrations/template/).
+
 The subscription does not show in the energy dashboard's cost: Home Assistant cannot add a fixed cost there yet. The integration's cost sensors include it (`subscription_share` attribute).
 
 ### Where the prices come from
@@ -225,7 +275,7 @@ Tempo colours: **RTE**'s public API, with [api-couleur-tempo.fr](https://www.api
 
 - **The prices** of Tarif Bleu, Tempo included, are proposed by the CRE and set by the government. They are the same everywhere in mainland France.
 - **The colour of each Tempo day** is chosen by RTE, the transmission system operator, around 11:00 the day before, within 43 white and 22 red days per season (1 September to 31 August).
-- **Your off-peak hours** (Heures Creuses option) are set meter by meter by your distribution system operator, Enedis or your local company, under rules set by the CRE. They are on your bill and may change: update them under *Configure*. With the Enedis reform rolled out from December 2026 to October 2027, many contracts have different off-peak hours in summer (1 April to 31 October) and in winter: enter the winter ones in the first field and the summer ones in the second, and the integration switches by itself each season. Your supplier tells you a month before the change: enter the date and the new hours right away, and the integration switches on that day. Tempo off-peak hours are the same for everyone: 22:00 - 06:00.
+- **Your off-peak hours** (Heures Creuses option) are set meter by meter by your distribution system operator, Enedis or your local company, under rules set by the CRE. They are on your bill and may change. You can calculate them from the configured timetable or follow a Boolean entity calculated from ZLinky. Update them under *Configure*. With the Enedis reform rolled out from December 2026 to October 2027, many contracts have different off-peak hours in summer (1 April to 31 October) and in winter: enter the winter ones in the first field and the summer ones in the second, and the integration switches by itself each season. Your supplier tells you a month before the change: enter the date and the new hours right away, and the integration switches on that day. Tempo off-peak hours are the same for everyone: 22:00 - 06:00.
 
 ### Not an EDF customer?
 

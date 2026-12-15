@@ -13,9 +13,12 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     DateSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -29,16 +32,22 @@ from .const import (
     CONF_OFFPEAK_NEW_SUMMER,
     CONF_OFFPEAK_SUMMER,
     CONF_OPTION,
+    CONF_PERIOD_ENTITY,
+    CONF_PERIOD_SOURCE,
     CONF_POWER,
     DEFAULT_OFFPEAK,
     DOMAIN,
     OPTION_HPHC,
     OPTIONS,
+    PERIOD_SOURCE_ENTITY,
+    PERIOD_SOURCE_SCHEDULE,
+    PERIOD_SOURCES,
     POWERS,
 )
 from .periods import parse_offpeak
 
 _TITLES = {"base": "Base", "hphc": "Heures Creuses", "tempo": "Tempo"}
+BINARY_ENTITY_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 
 
 def _offpeak_error(value: str) -> str | None:
@@ -50,6 +59,7 @@ def _offpeak_error(value: str) -> str | None:
 
 
 _OPTIONAL_HOURS = (CONF_OFFPEAK_SUMMER, CONF_OFFPEAK_NEW, CONF_OFFPEAK_NEW_SUMMER)
+_OFFPEAK_OPTION_KEYS = frozenset((CONF_OFFPEAK, *_OPTIONAL_HOURS, CONF_OFFPEAK_CHANGE))
 
 
 def _offpeak_errors(user_input: dict[str, Any]) -> dict[str, str]:
@@ -72,12 +82,87 @@ def _offpeak_errors(user_input: dict[str, Any]) -> dict[str, str]:
     return errors
 
 
-def _offpeak_options(user_input: dict[str, Any]) -> dict[str, str]:
-    options = {CONF_OFFPEAK: user_input.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)}
+def _offpeak_options(
+    user_input: dict[str, Any], current: Mapping[str, Any] | None = None
+) -> dict[str, str]:
+    current = current or {}
+    options = {
+        CONF_OFFPEAK: user_input.get(
+            CONF_OFFPEAK, current.get(CONF_OFFPEAK, DEFAULT_OFFPEAK)
+        )
+    }
     for key in (*_OPTIONAL_HOURS, CONF_OFFPEAK_CHANGE):
         if value := (user_input.get(key) or "").strip():
             options[key] = value
     return options
+
+
+def _period_errors(
+    user_input: dict[str, Any],
+    hass: HomeAssistant,
+    current: Mapping[str, Any] | None = None,
+) -> dict[str, str]:
+    """Validate the selected external binary entity."""
+    current = current or {}
+    if (
+        user_input.get(
+            CONF_PERIOD_SOURCE,
+            current.get(CONF_PERIOD_SOURCE, PERIOD_SOURCE_SCHEDULE),
+        )
+        != PERIOD_SOURCE_ENTITY
+    ):
+        return {}
+    errors = {}
+    entity_id = user_input.get(CONF_PERIOD_ENTITY, current.get(CONF_PERIOD_ENTITY))
+    if not entity_id:
+        errors[CONF_PERIOD_ENTITY] = "required_period_entity"
+    elif (
+        not isinstance(entity_id, str)
+        or entity_id.split(".", 1)[0] not in BINARY_ENTITY_DOMAINS
+    ):
+        errors[CONF_PERIOD_ENTITY] = "invalid_period_entity"
+    elif (
+        entity := er.async_get(hass).async_get(entity_id)
+    ) is not None and entity.platform == DOMAIN:
+        errors[CONF_PERIOD_ENTITY] = "invalid_period_entity"
+    return errors
+
+
+def _period_options(
+    user_input: dict[str, Any],
+    current: Mapping[str, Any] | None = None,
+) -> dict[str, str]:
+    """Save an external entity only when selected; schedules remain the default."""
+    current = current or {}
+    source = user_input.get(
+        CONF_PERIOD_SOURCE, current.get(CONF_PERIOD_SOURCE, PERIOD_SOURCE_SCHEDULE)
+    )
+    if source != PERIOD_SOURCE_ENTITY:
+        # Distinguish an omitted selector (retain the last entity) from an
+        # explicitly cleared selector (forget it).
+        if CONF_PERIOD_ENTITY in user_input:
+            entity_id = user_input[CONF_PERIOD_ENTITY]
+            if entity_id:
+                return {
+                    CONF_PERIOD_SOURCE: PERIOD_SOURCE_SCHEDULE,
+                    CONF_PERIOD_ENTITY: entity_id,
+                }
+            return {CONF_PERIOD_SOURCE: PERIOD_SOURCE_SCHEDULE}
+        # Remember the last selected entity while schedules are active, so a
+        # switch back does not require selecting it again.
+        if entity_id := current.get(CONF_PERIOD_ENTITY):
+            return {
+                CONF_PERIOD_SOURCE: PERIOD_SOURCE_SCHEDULE,
+                CONF_PERIOD_ENTITY: entity_id,
+            }
+        return {}
+    entity_id = user_input.get(CONF_PERIOD_ENTITY, current.get(CONF_PERIOD_ENTITY))
+    if not entity_id:
+        return {CONF_PERIOD_SOURCE: PERIOD_SOURCE_ENTITY}
+    return {
+        CONF_PERIOD_SOURCE: PERIOD_SOURCE_ENTITY,
+        CONF_PERIOD_ENTITY: entity_id,
+    }
 
 
 def _offpeak_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
@@ -97,11 +182,36 @@ def _offpeak_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
     }
 
 
+def _period_source_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
+    return {
+        vol.Required(
+            CONF_PERIOD_SOURCE,
+            default=current.get(CONF_PERIOD_SOURCE, PERIOD_SOURCE_SCHEDULE),
+        ): SelectSelector(
+            SelectSelectorConfig(
+                options=list(PERIOD_SOURCES),
+                translation_key=CONF_PERIOD_SOURCE,
+                mode=SelectSelectorMode.LIST,
+            )
+        )
+    }
+
+
+def _entity_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
+    return {
+        vol.Optional(
+            CONF_PERIOD_ENTITY,
+            description={"suggested_value": current.get(CONF_PERIOD_ENTITY)},
+        ): EntitySelector(EntitySelectorConfig(domain=list(BINARY_ENTITY_DOMAINS))),
+    }
+
+
 class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
         self._option: str | None = None
+        self._power: int | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -124,20 +234,13 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_power(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._option is not None
-        errors: dict[str, str] = {}
         if user_input is not None:
-            power = int(user_input[CONF_POWER])
-            if self._option == OPTION_HPHC:
-                errors = _offpeak_errors(user_input)
-            if not errors:
-                await self.async_set_unique_id(f"{self._option}_{power}")
-                self._abort_if_unique_id_configured()
-                options = _offpeak_options(user_input) if self._option == OPTION_HPHC else {}
-                return self.async_create_entry(
-                    title=f"Tarif Bleu {_TITLES[self._option]} {power} kVA",
-                    data={CONF_OPTION: self._option, CONF_POWER: power},
-                    options=options,
-                )
+            self._power = int(user_input[CONF_POWER])
+            if self._option != OPTION_HPHC:
+                return await self._async_create_entry({})
+            if user_input[CONF_PERIOD_SOURCE] == PERIOD_SOURCE_ENTITY:
+                return await self.async_step_entity()
+            return await self.async_step_schedule()
 
         schema: dict[Any, Any] = {
             vol.Required(
@@ -150,8 +253,55 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         }
         if self._option == OPTION_HPHC:
-            schema |= _offpeak_schema(user_input or {})
-        return self.async_show_form(step_id="power", data_schema=vol.Schema(schema), errors=errors)
+            schema |= _period_source_schema({})
+        return self.async_show_form(step_id="power", data_schema=vol.Schema(schema))
+
+    async def async_step_entity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select the external entity that reports the current HP/HC period."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            period_input = {
+                CONF_PERIOD_SOURCE: PERIOD_SOURCE_ENTITY,
+                **user_input,
+            }
+            errors = _period_errors(period_input, self.hass)
+            if not errors:
+                return await self._async_create_entry(_period_options(period_input))
+        return self.async_show_form(
+            step_id="entity",
+            data_schema=vol.Schema(_entity_schema({})),
+            errors=errors,
+        )
+
+    async def async_step_schedule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure the HP/HC off-peak timetable."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _offpeak_errors(user_input)
+            if not errors:
+                options = _offpeak_options(user_input)
+                options |= _period_options({CONF_PERIOD_SOURCE: PERIOD_SOURCE_SCHEDULE})
+                return await self._async_create_entry(options)
+
+        return self.async_show_form(
+            step_id="schedule",
+            data_schema=vol.Schema(_offpeak_schema({})),
+            errors=errors,
+        )
+
+    async def _async_create_entry(self, options: dict[str, str]) -> ConfigFlowResult:
+        assert self._option is not None and self._power is not None
+        await self.async_set_unique_id(f"{self._option}_{self._power}")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=f"Tarif Bleu {_TITLES[self._option]} {self._power} kVA",
+            data={CONF_OPTION: self._option, CONF_POWER: self._power},
+            options=options,
+        )
 
     @staticmethod
     @callback
@@ -161,19 +311,162 @@ class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
     @classmethod
     @callback
     def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
-        # the only settings left are the off-peak hours
+        option = config_entry.data[CONF_OPTION]
+        return option == OPTION_HPHC
+
+    @classmethod
+    @callback
+    def async_supports_reconfigure(cls, config_entry: ConfigEntry) -> bool:
+        """Expose source changes in the config-entry overflow menu."""
         return config_entry.data[CONF_OPTION] == OPTION_HPHC
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose which period source to configure from the overflow menu."""
+        entry = self._get_reconfigure_entry()
+        if entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="reconfigure_not_supported")
+        if user_input is not None:
+            if user_input[CONF_PERIOD_SOURCE] == PERIOD_SOURCE_ENTITY:
+                return await self.async_step_reconfigure_entity()
+            return await self.async_step_reconfigure_schedule()
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(_period_source_schema(entry.options)),
+        )
+
+    async def async_step_reconfigure_entity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select and save the external entity from the reconfigure flow."""
+        entry = self._get_reconfigure_entry()
+        if entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="reconfigure_not_supported")
+        current = entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            period_input = {
+                CONF_PERIOD_SOURCE: PERIOD_SOURCE_ENTITY,
+                **user_input,
+            }
+            errors = _period_errors(period_input, self.hass, current)
+            if not errors:
+                options = dict(current)
+                options.update(_period_options(period_input, current))
+                # The config-entry update listener reloads the integration.
+                self.hass.config_entries.async_update_entry(entry, options=options)
+                return self.async_abort(reason="reconfigure_successful")
+
+        return self.async_show_form(
+            step_id="reconfigure_entity",
+            data_schema=vol.Schema(_entity_schema(user_input or current)),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure_schedule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure and save the timetable from the reconfigure flow."""
+        entry = self._get_reconfigure_entry()
+        if entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="reconfigure_not_supported")
+        current = entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _offpeak_errors(user_input)
+            options = {
+                key: value
+                for key, value in current.items()
+                if key not in _OFFPEAK_OPTION_KEYS
+            }
+            options.update(_offpeak_options(user_input, current))
+            # Reconfigure applies option updates as a merge; blank out
+            # optional values explicitly erased on this form.
+            options.update(
+                {
+                    key: ""
+                    for key in _OPTIONAL_HOURS + (CONF_OFFPEAK_CHANGE,)
+                    if key in current and key not in options
+                }
+            )
+            if not errors:
+                options[CONF_PERIOD_SOURCE] = PERIOD_SOURCE_SCHEDULE
+                # The config-entry update listener reloads the integration.
+                self.hass.config_entries.async_update_entry(entry, options=options)
+                return self.async_abort(reason="reconfigure_successful")
+
+        return self.async_show_form(
+            step_id="reconfigure_schedule",
+            data_schema=vol.Schema(_offpeak_schema(user_input or current)),
+            errors=errors,
+        )
 
 
 class TarifOptionsFlow(OptionsFlow):
-    """The off-peak hours of an HP/HC contract."""
+    """Edit settings for the period source already selected."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if self.config_entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="not_supported")
+        current = self.config_entry.options
+        if (
+            current.get(CONF_PERIOD_SOURCE, PERIOD_SOURCE_SCHEDULE)
+            == PERIOD_SOURCE_ENTITY
+        ):
+            return await self.async_step_entity()
+        return await self.async_step_schedule()
+
+    async def async_step_entity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure only the entity used to determine the current period."""
+        if self.config_entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="not_supported")
+        current = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            period_input = {
+                CONF_PERIOD_SOURCE: PERIOD_SOURCE_ENTITY,
+                **user_input,
+            }
+            errors = _period_errors(period_input, self.hass, current)
+            if not errors:
+                options = dict(current)
+                options.update(_period_options(period_input, current))
+                return self.async_create_entry(data=options)
+
+        return self.async_show_form(
+            step_id="entity",
+            data_schema=vol.Schema(_entity_schema(user_input or current)),
+            errors=errors,
+        )
+
+    async def async_step_schedule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure only the HP/HC timetable."""
+        if self.config_entry.data[CONF_OPTION] != OPTION_HPHC:
+            return self.async_abort(reason="not_supported")
+        current = self.config_entry.options
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _offpeak_errors(user_input)
             if not errors:
-                return self.async_create_entry(data=_offpeak_options(user_input))
-        # after an error, what was typed
-        schema = _offpeak_schema(user_input or self.config_entry.options)
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(schema), errors=errors)
+                options = {
+                    key: value
+                    for key, value in current.items()
+                    if key not in _OFFPEAK_OPTION_KEYS
+                }
+                options.update(_offpeak_options(user_input, current))
+                options[CONF_PERIOD_SOURCE] = PERIOD_SOURCE_SCHEDULE
+                return self.async_create_entry(data=options)
+
+        return self.async_show_form(
+            step_id="schedule",
+            data_schema=vol.Schema(_offpeak_schema(user_input or current)),
+            errors=errors,
+        )

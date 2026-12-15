@@ -9,14 +9,10 @@
         }
       },
       "power": {
-        "title": "Subscribed power and period source",
-        "description": "Choose your subscribed power and, for HP/HC or Tempo, how the current period is determined.",
+        "title": "Subscribed power",
+        "description": "Choose your subscribed power. For HP/HC, choose how to calculate the current period. Tempo keeps its fixed off-peak hours from 22:00 to 06:00.",
         "data": {
-          "power": "Subscribed power",
-          "period_source": "Period calculation"
-        },
-        "data_description": {
-          "period_source": "The next step will only show the settings for your choice."
+          "power": "Subscribed power"
         }
       },
       "entity": {
@@ -26,12 +22,12 @@
           "period_entity": "Calculated HP/HC entity"
         },
         "data_description": {
-          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky. For Tempo, this entity reports only off-peak/peak; RTE continues to provide the day's colour."
+          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky."
         }
       },
       "schedule": {
         "title": "Off-peak timetable",
-        "description": "For HP/HC, enter your off-peak hours. Tempo uses its standard fixed timetable: off-peak from 22:00 to 06:00.",
+        "description": "Enter your HP/HC off-peak hours.",
         "data": {
           "offpeak_hours": "Off-peak hours",
           "offpeak_hours_summer": "Off-peak hours in summer (optional)",
@@ -49,7 +45,7 @@
       },
       "reconfigure": {
         "title": "Period calculation",
-        "description": "Choose how the current period is determined. The next step will show the settings for your choice.",
+        "description": "For HP/HC, choose how the current period is determined. The next step will show the settings for your choice.",
         "data": {
           "period_source": "Period calculation"
         }
@@ -61,12 +57,12 @@
           "period_entity": "Calculated HP/HC entity"
         },
         "data_description": {
-          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky. For Tempo, this entity reports only off-peak/peak; RTE continues to provide the day's colour."
+          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky."
         }
       },
       "reconfigure_schedule": {
         "title": "Off-peak timetable",
-        "description": "For HP/HC, configure your off-peak timetable and its changes. Tempo uses fixed off-peak hours from 22:00 to 06:00.",
+        "description": "Configure your HP/HC off-peak timetable and its changes.",
         "data": {
           "offpeak_hours": "Off-peak hours",
           "offpeak_hours_summer": "Off-peak hours in summer (optional)",
@@ -106,7 +102,7 @@
           "period_entity": "Calculated HP/HC entity"
         },
         "data_description": {
-          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky. For Tempo, this entity reports only off-peak/peak; RTE continues to provide the day's colour."
+          "period_entity": "Select a binary sensor, input boolean, or switch calculated from ZLinky."
         }
       },
       "schedule": {
@@ -134,6 +130,9 @@
       "missing_change_date": "Enter the date the new hours start, or empty the new hours.",
       "required_period_entity": "Select the entity that reports the current period.",
       "invalid_period_entity": "Select an external binary sensor, input boolean, or switch, not an entity from this integration."
+    },
+    "abort": {
+      "not_supported": "This tariff option has no editable settings."
     }
   },
   "selector": {

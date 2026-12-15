@@ -81,8 +81,16 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
         )
         self.option: str = entry.data[CONF_OPTION]
         self.power: int = entry.data[CONF_POWER]
-        self._period_source = entry.options.get(CONF_PERIOD_SOURCE)
-        self._period_entity = entry.options.get(CONF_PERIOD_ENTITY)
+        self._period_source = (
+            entry.options.get(CONF_PERIOD_SOURCE)
+            if self.option == OPTION_HPHC
+            else None
+        )
+        self._period_entity = (
+            entry.options.get(CONF_PERIOD_ENTITY)
+            if self.option == OPTION_HPHC
+            else None
+        )
         self._store: Store[dict] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
@@ -121,8 +129,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
     @property
     def uses_period_entity(self) -> bool:
         return (
-            self.option in (OPTION_HPHC, OPTION_TEMPO)
-            and self._period_source == PERIOD_SOURCE_ENTITY
+            self.option == OPTION_HPHC and self._period_source == PERIOD_SOURCE_ENTITY
         )
 
     def _entity_period(self) -> str | None:
@@ -142,15 +149,7 @@ class TarifCoordinator(DataUpdateCoordinator[TarifData]):
 
     def period_now(self) -> str | None:
         if self.uses_period_entity:
-            period = self._entity_period()
-            if period is None:
-                return None
-            if self.option == OPTION_HPHC:
-                return period
-            if self.option == OPTION_TEMPO:
-                colour = self._colours.get(tempo_day(dt_util.now()))
-                return f"{colour}_{period}" if colour else None
-            return None
+            return self._entity_period()
         return current_period(self.option, dt_util.now(), self.offpeak, self._colours)
 
     def offpeak_now(self) -> bool | None:

@@ -100,13 +100,13 @@ L'intégration ajoute sa carte au tableau de bord, sans rien installer : *Modifi
 1. Dans HACS, cherchez *Tarif électricité FR* ([ou ouvrez-la directement dans votre HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Le-Syl21&repository=tarif_electricite_fr&category=integration)).
 2. Installez-la, redémarrez Home Assistant.
 3. *Paramètres* → *Appareils et services* → *Ajouter une intégration* → *Tarif électricité FR*.
-4. Choisissez l'option, puis la puissance (en kVA, sur votre facture). Pour Heures Creuses, le calcul par horaires reste le mode par défaut : recopiez les heures de votre facture (`22:00-06:00`, `1h/7h30 & 13h/14h30` ou `HC (22H30-6H30)`). Vous pouvez également suivre une entité booléenne calculée depuis le ZLinky (voir ci-dessous).
+4. Choisissez l'option, puis la puissance (en kVA, sur votre facture). Pour Heures Creuses, le calcul par horaires reste le mode par défaut : recopiez les heures de votre facture (`22:00-06:00`, `1h/7h30 & 13h/14h30` ou `HC (22H30-6H30)`). Pour cette option, vous pouvez aussi suivre une entité booléenne calculée depuis le ZLinky (voir ci-dessous).
 
-#### Suivre une période calculée depuis le ZLinky
+#### Suivre les heures creuses HP/HC depuis le ZLinky
 
-L'intégration attend une entité booléenne : `on` signifie heures creuses et `off` heures pleines. Pour Tempo, elle ne calcule pas la couleur : celle-ci reste fournie par RTE. Le choix « Horaires configurés » reste le défaut ; pour basculer, sélectionnez l'entité lors de l'ajout ou ensuite dans *Configurer*. Les horaires HP/HC restent enregistrés et peuvent être réutilisés en revenant au calcul horaire.
+Pour l'option HP/HC, l'intégration peut suivre une entité booléenne calculée : `on` signifie heures creuses et `off` heures pleines. Le calcul par horaires configurés reste le défaut ; pour basculer, sélectionnez l'entité lors de l'ajout ou ensuite dans *Reconfigurer* (menu « … »). La roue crantée ouvre les réglages de la source active. Les horaires restent enregistrés et peuvent être réutilisés en revenant au calcul horaire. Tempo n'utilise pas d'entité : ses heures creuses fixes vont de 22 h à 6 h, et RTE fournit la couleur du jour.
 
-Créez les entités avec les helpers Template intégrés à Home Assistant : *Paramètres* → *Appareils et services* → *Assistants* → *Créer un assistant* → *Template* → *Capteur binaire*. Créez un helper pour chaque formule utile et choisissez manuellement l'appareil LiXee dans le champ *Appareil* du helper (ce sélecteur existe dès Home Assistant 2025.3.0). `sensor.zlinky_ptec` et les états PTEC ci-dessous sont des exemples : remplacez-les par l'ID et les états réels de votre ZLinky.
+Créez l'entité HP/HC avec les helpers Template intégrés à Home Assistant : *Paramètres* → *Appareils et services* → *Assistants* → *Créer un assistant* → *Template* → *Capteur binaire*. Choisissez manuellement l'appareil LiXee dans le champ *Appareil* du helper (ce sélecteur existe dès Home Assistant 2025.3.0). `sensor.zlinky_ptec` et les états PTEC ci-dessous sont des exemples : remplacez-les par l'ID et les états réels de votre ZLinky.
 
 Pour un contrat HP/HC :
 
@@ -124,23 +124,7 @@ Disponibilité :
 {{ ptec in ['HC..', 'HP..', 'HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
 ```
 
-Pour Tempo (`HCJB`/`HCJW`/`HCJR` signifient HC ; leurs variantes `HP` signifient HP) :
-
-État :
-
-```jinja
-{% set ptec = states('sensor.zlinky_ptec') | upper %}
-{{ ptec in ['HCJB', 'HCJW', 'HCJR'] }}
-```
-
-Disponibilité :
-
-```jinja
-{% set ptec = states('sensor.zlinky_ptec') | upper %}
-{{ ptec in ['HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
-```
-
-Collez séparément la première formule dans le champ *État* et la seconde dans *Disponibilité* du helper. Pour Tempo, créez un helper distinct avec les deux formules Tempo. Si votre ZLinky expose LTARF plutôt que PTEC, remplacez les exemples `HC..`, `HP..`, `HCJB`, etc. par les libellés exacts observés dans l'entité (ils dépendent du fournisseur). Un état inattendu rend ainsi le helper indisponible au lieu de le traiter à tort comme HP. Sélectionnez ensuite le helper binaire dans *Reconfigurer* (menu « … » de l'intégration) ; la roue crantée ouvre les réglages de la source active. Voir la [documentation LiXee du ZLinky](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) et celle des [helpers Template](https://www.home-assistant.io/integrations/template/).
+Collez séparément la première formule dans le champ *État* et la seconde dans *Disponibilité* du helper. Si votre ZLinky expose LTARF plutôt que PTEC, remplacez les exemples `HC..` et `HP..` par les libellés exacts observés dans l'entité (ils dépendent du fournisseur). Un état inattendu rend ainsi le helper indisponible au lieu de le traiter à tort comme HP. Sélectionnez ensuite le helper binaire dans *Reconfigurer* (menu « … » de l'intégration). Voir la [documentation LiXee du ZLinky](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) et celle des [helpers Template](https://www.home-assistant.io/integrations/template/).
 
 L'abonnement n'apparaît pas dans le coût du tableau de bord Énergie : Home Assistant ne sait pas encore y ajouter un coût fixe. Les capteurs de coût de l'intégration, eux, l'incluent (attribut `subscription_share`).
 
@@ -249,13 +233,13 @@ The integration adds its own card to the dashboard, nothing to install: *Edit da
 1. In HACS, search for *Tarif électricité FR* ([or open it straight in your HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Le-Syl21&repository=tarif_electricite_fr&category=integration)).
 2. Install it, restart Home Assistant.
 3. *Settings* → *Devices & services* → *Add integration* → *Tarif électricité FR*.
-4. Pick the option, then the power (in kVA, on your bill). For Heures Creuses, the configured timetable remains the default: enter the off-peak hours from your bill (`22:00-06:00`, `1h/7h30 & 13h/14h30` or `HC (22H30-6H30)`). You can also follow a Boolean entity calculated from ZLinky (see below).
+4. Pick the option, then the power (in kVA, on your bill). For Heures Creuses, the configured timetable remains the default: enter the off-peak hours from your bill (`22:00-06:00`, `1h/7h30 & 13h/14h30` or `HC (22H30-6H30)`). For this option, you can also follow a Boolean entity calculated from ZLinky (see below).
 
-#### Follow a period calculated from ZLinky
+#### Follow HP/HC off-peak hours from ZLinky
 
-The integration expects a Boolean entity: `on` means off-peak and `off` means peak. For Tempo, it does not calculate the colour; RTE remains the source. “Configured timetable” stays the default; select the calculated entity during setup or later under *Reconfigure* in the integration's “…” menu. The gear opens settings for the currently selected source. Your HP/HC hours remain saved and can be reused by switching back to timetable calculation.
+For the HP/HC option, the integration can follow a calculated Boolean entity: `on` means off-peak and `off` means peak. Configured hours remain the default; select the entity during setup or later under *Reconfigure* in the integration's “…” menu. The gear opens settings for the active source. Your hours remain saved and can be reused by switching back to timetable calculation. Tempo does not use an entity: its fixed off-peak hours are 22:00 to 06:00, and RTE provides the day's colour.
 
-Create the entities with Home Assistant's built-in Template helpers: *Settings* → *Devices & services* → *Helpers* → *Create helper* → *Template* → *Binary sensor*. Create one helper for each formula you need and manually select the LiXee device in the helper's *Device* field (this selector is available from Home Assistant 2025.3.0). `sensor.zlinky_ptec` and the PTEC values below are examples; replace them with your ZLinky entity ID and actual states.
+Create the HP/HC entity with Home Assistant's built-in Template helper: *Settings* → *Devices & services* → *Helpers* → *Create helper* → *Template* → *Binary sensor*. Manually select the LiXee device in the helper's *Device* field (this selector is available from Home Assistant 2025.3.0). `sensor.zlinky_ptec` and the PTEC values below are examples; replace them with your ZLinky entity ID and actual states.
 
 For an HP/HC contract:
 
@@ -273,23 +257,7 @@ Availability:
 {{ ptec in ['HC..', 'HP..', 'HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
 ```
 
-For Tempo (`HCJB`/`HCJW`/`HCJR` mean off-peak; their `HP` variants mean peak):
-
-State:
-
-```jinja
-{% set ptec = states('sensor.zlinky_ptec') | upper %}
-{{ ptec in ['HCJB', 'HCJW', 'HCJR'] }}
-```
-
-Availability:
-
-```jinja
-{% set ptec = states('sensor.zlinky_ptec') | upper %}
-{{ ptec in ['HCJB', 'HPJB', 'HCJW', 'HPJW', 'HCJR', 'HPJR'] }}
-```
-
-Paste the first formula into the helper's *State* field and the second into *Availability*. For Tempo, create a separate helper with the two Tempo formulas. If your ZLinky exposes LTARF instead of PTEC, replace examples such as `HC..`, `HP..` and `HCJB` with the exact labels shown by your entity (they depend on the supplier). An unexpected value then makes the helper unavailable instead of incorrectly treating it as peak. Select the binary helper in *Configure*. See the [LiXee ZLinky documentation](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) and Home Assistant's [Template helper documentation](https://www.home-assistant.io/integrations/template/).
+Paste the first formula into the helper's *State* field and the second into *Availability*. If your ZLinky exposes LTARF instead of PTEC, replace examples such as `HC..` and `HP..` with the exact labels shown by your entity (they depend on the supplier). An unexpected value then makes the helper unavailable instead of incorrectly treating it as peak. Select the binary helper in *Reconfigure*. See the [LiXee ZLinky documentation](https://github.com/fairecasoimeme/Zlinky_TIC#subscription-optarif-values) and Home Assistant's [Template helper documentation](https://www.home-assistant.io/integrations/template/).
 
 The subscription does not show in the energy dashboard's cost: Home Assistant cannot add a fixed cost there yet. The integration's cost sensors include it (`subscription_share` attribute).
 

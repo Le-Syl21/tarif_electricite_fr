@@ -9,14 +9,10 @@
         }
       },
       "power": {
-        "title": "Puissance et calcul des périodes",
-        "description": "Choisissez votre puissance souscrite et, pour HP/HC ou Tempo, la méthode de calcul de la période actuelle.",
+        "title": "Puissance souscrite",
+        "description": "Choisissez votre puissance souscrite. Pour HP/HC, choisissez le calcul de la période actuelle. Tempo conserve ses heures creuses fixes de 22 h à 6 h.",
         "data": {
-          "power": "Puissance souscrite",
-          "period_source": "Calcul des périodes"
-        },
-        "data_description": {
-          "period_source": "L'écran suivant affichera uniquement les réglages correspondant à votre choix."
+          "power": "Puissance souscrite"
         }
       },
       "entity": {
@@ -26,12 +22,12 @@
           "period_entity": "Entité HC/HP calculée"
         },
         "data_description": {
-          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky."
         }
       },
       "schedule": {
         "title": "Calendrier des heures creuses",
-        "description": "Pour HP/HC, indiquez vos heures creuses. Tempo utilise l'horaire contractuel fixe : heures creuses de 22 h à 6 h.",
+        "description": "Indiquez vos heures creuses HP/HC.",
         "data": {
           "offpeak_hours": "Heures creuses",
           "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
@@ -49,7 +45,7 @@
       },
       "reconfigure": {
         "title": "Calcul des périodes",
-        "description": "Choisissez comment calculer la période actuelle. L'écran suivant affichera les réglages associés à votre choix.",
+        "description": "Pour HP/HC, choisissez comment calculer la période actuelle. L'écran suivant affichera les réglages associés à votre choix.",
         "data": {
           "period_source": "Calcul des périodes"
         }
@@ -61,12 +57,12 @@
           "period_entity": "Entité HC/HP calculée"
         },
         "data_description": {
-          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky."
         }
       },
       "reconfigure_schedule": {
         "title": "Calendrier des heures creuses",
-        "description": "Pour HP/HC, configurez vos horaires d'heures creuses et leurs évolutions. Tempo conserve ses heures fixes de 22 h à 6 h.",
+        "description": "Configurez vos horaires d'heures creuses HP/HC et leurs évolutions.",
         "data": {
           "offpeak_hours": "Heures creuses",
           "offpeak_hours_summer": "Heures creuses d'été (facultatif)",
@@ -106,7 +102,7 @@
           "period_entity": "Entité HC/HP calculée"
         },
         "data_description": {
-          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky. Pour Tempo, cette entité indique seulement HC/HP ; RTE continue de fournir la couleur du jour."
+          "period_entity": "Sélectionnez un capteur binaire, un input_boolean ou un interrupteur calculé depuis le ZLinky."
         }
       },
       "schedule": {
@@ -134,6 +130,9 @@
       "missing_change_date": "Indiquez la date de début des nouvelles heures, ou videz-les.",
       "required_period_entity": "Sélectionnez l’entité qui indique la période actuelle.",
       "invalid_period_entity": "Choisissez un capteur binaire, un input_boolean ou un interrupteur externe, pas une entité de cette intégration."
+    },
+    "abort": {
+      "not_supported": "Cette option tarifaire n'a pas de réglages modifiables."
     }
   },
   "selector": {

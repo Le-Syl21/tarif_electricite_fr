@@ -73,10 +73,16 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     if hass.http is None:
         return
     if not data.get(_STATIC_KEY):
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(CARD_URL, str(CARD_PATH), True)]
-        )
+        # Marked before the await: entries set up together at startup would
+        # otherwise both register the route, and the second one fails (#12)
         data[_STATIC_KEY] = True
+        try:
+            await hass.http.async_register_static_paths(
+                [StaticPathConfig(CARD_URL, str(CARD_PATH), True)]
+            )
+        except RuntimeError as err:
+            # Already served (the route outlives a reload of the integration)
+            _LOGGER.debug("The card is already served: %s", err)
     if data.get(_SCHEDULED_KEY):
         return
     data[_SCHEDULED_KEY] = True

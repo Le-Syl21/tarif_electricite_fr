@@ -1,5 +1,6 @@
 """Config flow and entities in a running Home Assistant, network mocked."""
 
+import asyncio
 from datetime import date, datetime
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
@@ -602,6 +603,23 @@ async def test_daily_costs_errors(hass: HomeAssistant, network, hass_ws_client) 
     assert answer["error"]["code"] == "not_found"
     answer = await _daily_costs(client, "nope", days=0)
     assert answer["error"]["code"] == "invalid_format"
+
+
+async def test_card_registered_once_by_concurrent_entries(hass: HomeAssistant) -> None:
+    """Entries set up at the same time serve the card once (issue #12)."""
+    assert await async_setup_component(hass, "http", {})
+    register = hass.http.async_register_static_paths
+
+    async def slow_register(configs):
+        # Home Assistant builds the static resources in the executor: let the
+        # other entry run meanwhile, as at startup
+        await asyncio.sleep(0)
+        await register(configs)
+
+    with patch.object(hass.http, "async_register_static_paths", slow_register):
+        await asyncio.gather(
+            frontend_cards.async_setup_frontend(hass), frontend_cards.async_setup_frontend(hass)
+        )
 
 
 async def test_card_is_served_and_loaded(hass: HomeAssistant, network, hass_client) -> None:

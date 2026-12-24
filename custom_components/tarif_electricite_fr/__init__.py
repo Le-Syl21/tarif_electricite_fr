@@ -26,7 +26,8 @@ def _rename_old_entities(hass: HomeAssistant, entry: TarifConfigEntry) -> None:
     Up to 0.2 the entity id was built from the device name and the label in the
     language of Home Assistant, which gave things like
     sensor.tarif_bleu_tempo_15_kva_prix_jour_rouge_heures_pleines. An id already
-    taken by something else is left alone rather than fought over.
+    taken by something else is left alone rather than fought over. This runs
+    once, from the migration to 1.2, so an id the user changes later is kept.
     """
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
@@ -40,8 +41,16 @@ def _rename_old_entities(hass: HomeAssistant, entry: TarifConfigEntry) -> None:
         registry.async_update_entity(entity.entity_id, new_entity_id=wanted)
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> bool:
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        _rename_old_entities(hass, entry)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: TarifConfigEntry) -> bool:
-    _rename_old_entities(hass, entry)
     if CONF_ENERGY_FIXED_COST in entry.options:
         # before the update listener exists, so changing the options does not reload
         await _drop_fixed_cost_option(hass, entry)

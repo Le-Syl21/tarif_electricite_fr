@@ -86,6 +86,7 @@ async def test_flow_hphc(hass: HomeAssistant, network) -> None:
         result["flow_id"], {"offpeak_hours": "01:30-07:30, 12:30-14:30"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].minor_version == 2
     assert result["data"] == {"option": "hphc", "power": 9}
     assert result["options"] == {"offpeak_hours": "01:30-07:30, 12:30-14:30"}
     assert result["title"] == "Tarif Bleu Heures Creuses 9 kVA"
@@ -353,7 +354,11 @@ async def test_old_entity_ids_are_renamed(
     freezer.move_to(datetime(2026, 12, 1, 12, tzinfo=PARIS))  # red day in the mock
     await hass.config.async_set_time_zone("Europe/Paris")
     entry = MockConfigEntry(
-        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
+        domain=DOMAIN,
+        data={"option": "tempo", "power": 9},
+        unique_id="tempo_9",
+        title="test",
+        minor_version=1,
     )
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -373,6 +378,7 @@ async def test_old_entity_ids_are_renamed(
         "sensor.prix_kwh_actuel"
     )
     assert hass.states.get("sensor.prix_kwh_actuel").state == "0.7295"  # red day, peak
+    assert entry.minor_version == 2
 
 
 async def test_taken_entity_id_is_left_alone(
@@ -388,7 +394,11 @@ async def test_taken_entity_id_is_left_alone(
         "sensor", "template", "someone_else", suggested_object_id="prix_kwh_actuel"
     )
     entry = MockConfigEntry(
-        domain=DOMAIN, data={"option": "tempo", "power": 9}, unique_id="tempo_9", title="test"
+        domain=DOMAIN,
+        data={"option": "tempo", "power": 9},
+        unique_id="tempo_9",
+        title="test",
+        minor_version=1,
     )
     entry.add_to_hass(hass)
     registry.async_get_or_create(
@@ -403,6 +413,38 @@ async def test_taken_entity_id_is_left_alone(
     assert registry.async_get_entity_id("sensor", DOMAIN, "tempo_9_price_now") == (
         "sensor.tarif_bleu_tempo_9_kva_prix_actuel"
     )
+    assert entry.minor_version == 2
+
+
+async def test_renamed_entity_id_is_kept(hass: HomeAssistant, network) -> None:
+    """The move to the fixed ids happens once: a later rename is the user's."""
+    from homeassistant.helpers import entity_registry as er
+
+    await hass.config.async_set_time_zone("Europe/Paris")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"option": "base", "power": 6},
+        unique_id="base_6",
+        title="test",
+        minor_version=2,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    registry.async_update_entity(
+        "sensor.prix_kwh_actuel", new_entity_id="sensor.edf_prix_kwh_actuel"
+    )
+    await hass.async_block_till_done()
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get_entity_id("sensor", DOMAIN, "base_6_price_now") == (
+        "sensor.edf_prix_kwh_actuel"
+    )
+    assert hass.states.get("sensor.edf_prix_kwh_actuel").state != "unavailable"
+    assert hass.states.get("sensor.prix_kwh_actuel") is None
 
 
 def _grid(price: str, adjustment: float = 0.0) -> dict:

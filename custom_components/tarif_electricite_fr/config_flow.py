@@ -226,6 +226,7 @@ def _entity_schema(current: Mapping[str, Any]) -> dict[Any, Any]:
 
 class TarifConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._option: str | None = None

@@ -82,7 +82,7 @@ Jusqu'à la 0.2, l'identifiant était fabriqué à partir du nom de l'appareil e
 | `sensor.tarif_bleu_heures_creuses_6_kva_prix_heures_creuses` | `sensor.prix_kwh_hc` |
 | `binary_sensor.tarif_bleu_heures_creuses_6_kva_heures_creuses` | `binary_sensor.heures_creuses` |
 
-Les entités sont renommées au premier démarrage, **sans perdre l'historique**. Un identifiant déjà pris par autre chose est laissé tranquille : l'ancienne entité garde alors son nom. Les automatisations, scripts et cartes qui citent les anciens identifiants sont à corriger à la main — Home Assistant ne les suit pas.
+Les entités sont renommées au premier démarrage, **sans perdre l'historique**. Ce renommage n'a lieu qu'une fois : un identifiant que vous changez ensuite dans Home Assistant est conservé. Un identifiant déjà pris par autre chose est laissé tranquille : l'ancienne entité garde alors son nom. Les automatisations, scripts et cartes qui citent les anciens identifiants sont à corriger à la main — Home Assistant ne les suit pas.
 
 ### La carte
 
@@ -216,7 +216,7 @@ Up to 0.2 the id was built from the device name and the translated label, so it 
 | `sensor.tarif_bleu_heures_creuses_6_kva_prix_heures_creuses` | `sensor.prix_kwh_hc` |
 | `binary_sensor.tarif_bleu_heures_creuses_6_kva_heures_creuses` | `binary_sensor.heures_creuses` |
 
-Entities are renamed on the first start, **keeping their history**. An id already taken by something else is left alone, and that entity keeps its old name. Automations, scripts and cards naming the old ids have to be updated by hand: Home Assistant does not follow them.
+Entities are renamed on the first start, **keeping their history**. This happens only once: an id you change afterwards in Home Assistant is kept. An id already taken by something else is left alone, and that entity keeps its old name. Automations, scripts and cards naming the old ids have to be updated by hand: Home Assistant does not follow them.
 
 ### The card
 
